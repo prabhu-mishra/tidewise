@@ -118,7 +118,7 @@ fun TodayScreen(
         Layers(
             columns = columns,
             side = side,
-            gliding = !state.settings.reducedMotion,
+            gliding = !model.still,
             panel = { DeepWater(it) },
             header = { OnWater { LayerName(it, today) } },
             footer = { column -> if (column.date == today) OnWater { TodayEnd(column.tasks, levelOf(energy)) } },
@@ -340,7 +340,7 @@ fun WeekScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Un
                 val perRow = when { width >= 1150 -> 7; width >= 760 -> 4; width >= 480 -> 2; else -> 1 }
                 (0..6).chunked(perRow).map { row -> row.map { it to 1f } }
             },
-            gliding = !state.settings.reducedMotion,
+            gliding = !model.still,
             header = { DayHeader(it, today) },
             footer = { column -> Action("Add", { onAdd(column.date) }, weight = Weight.QUIET) },
             card = { column, task ->

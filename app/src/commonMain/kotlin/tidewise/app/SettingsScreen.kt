@@ -72,7 +72,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             )
             Option("Glass", "Frosted panels with the sea behind them.", settings.glass) { on -> model.settings { it.copy(glass = on) } }
             Option("Sky follows the clock", "Sunrise, day, sunset and stars on Today. Off keeps it at midday.", settings.skyFollowsClock) { on -> model.settings { it.copy(skyFollowsClock = on) } }
-            Option("Reduce motion", "Stops the water, the rings and the gliding cards.", settings.reducedMotion) { on -> model.settings { it.copy(reducedMotion = on) } }
+            Option("Reduce motion", if (model.desktopStill) "On, because your desktop asks for it." else "Stops the water, the rings and the gliding cards.", model.still, enabled = !model.desktopStill) { on -> model.settings { it.copy(reducedMotion = on) } }
         }
         Panel("How much fits in a day") {
             Budget("Mid tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
@@ -102,7 +102,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                 )
             } else Text("This desktop does not accept notifications, so Tidewise cannot remind you.", style = MaterialTheme.typography.bodyMedium)
             computer.startsAtLogin?.let { on ->
-                Option("Start at login", "Tidewise waits in the tray.", on, computer::startAtLogin)
+                Option("Start at login", "Tidewise waits in the tray.", on, onChange = computer::startAtLogin)
             }
         }
         Panel("Your data") {
@@ -137,15 +137,15 @@ private fun Swatch(water: Water, on: Boolean, dark: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun Option(name: String, help: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(on, null, touch(MaterialTheme.shapes.small), role = Role.Switch, onValueChange = onChange).padding(8.dp),
+private fun Option(name: String, help: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, null, touch(MaterialTheme.shapes.small), enabled, role = Role.Switch, onValueChange = onChange).padding(8.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
         Text(name)
         Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Switch(on, onCheckedChange = null)
+    Switch(on, onCheckedChange = null, enabled = enabled)
 }
 
 @Composable

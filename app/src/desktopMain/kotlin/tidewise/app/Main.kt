@@ -93,6 +93,7 @@ fun main(arguments: Array<String>) {
                 DesktopEvent.Add -> quickAdd = true
                 DesktopEvent.Quit -> quit()
                 is DesktopEvent.Done -> model.finish(event.taskId)
+                is DesktopEvent.Still -> model.desktopStill = event.on
                 is DesktopEvent.Later -> model.remindLater(event.taskId, systemTime())
             }
         }

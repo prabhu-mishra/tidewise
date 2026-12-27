@@ -61,6 +61,13 @@ class MenuEntryProperties(
     @field:Position(1) val properties: Map<String, @JvmSuppressWildcards Variant<*>>,
 ) : Struct()
 
+@DBusInterfaceName("org.freedesktop.portal.Settings")
+interface DesktopSettings : DBusInterface {
+    fun ReadAll(namespaces: Array<String>): Map<String, @JvmSuppressWildcards Map<String, @JvmSuppressWildcards Variant<*>>>
+
+    class SettingChanged(path: String, val namespace: String, val key: String, val value: Variant<*>) : DBusSignal(path, namespace, key, value)
+}
+
 /** How a second Tidewise talks to the one that is already open. */
 @DBusInterfaceName("io.github.prabhu_mishra.Tidewise")
 interface RunningApp : DBusInterface {

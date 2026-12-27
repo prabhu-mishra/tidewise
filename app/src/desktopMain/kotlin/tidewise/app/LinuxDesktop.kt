@@ -21,6 +21,8 @@ sealed interface DesktopEvent {
     data object Quit : DesktopEvent
     data class Done(val taskId: String) : DesktopEvent
     data class Later(val taskId: String) : DesktopEvent
+    /** The desktop asks for less motion, or no longer does. */
+    data class Still(val on: Boolean) : DesktopEvent
 }
 
 private const val APP = "io.github.prabhu_mishra.Tidewise"
@@ -28,6 +30,13 @@ private const val APP_PATH = "/io/github/prabhu_mishra/Tidewise"
 private const val TRAY_PATH = "/StatusNotifierItem"
 private const val MENU_PATH = "/StatusNotifierItem/Menu"
 private const val WATCHER = "org.kde.StatusNotifierWatcher"
+
+/** Where desktops keep "less motion": the common place, GNOME and KDE. Each one says it in its own way. */
+private val STILL = mapOf<Pair<String, String>, (Any?) -> Boolean>(
+    ("org.freedesktop.appearance" to "reduced-motion") to { it is Number && it.toInt() == 1 },
+    ("org.gnome.desktop.interface" to "enable-animations") to { it == false },
+    ("org.kde.kdeglobals.KDE" to "AnimationDurationFactor") to { it.toString().toFloatOrNull() == 0f },
+)
 
 /** Tray, notifications and "already open", over the session bus. [onEvent] is called on a background thread. */
 class LinuxDesktop private constructor(private val bus: DBusConnection, private val onEvent: (DesktopEvent) -> Unit) : AutoCloseable {
@@ -61,6 +70,24 @@ class LinuxDesktop private constructor(private val bus: DBusConnection, private 
         bus.exportObject(TRAY_PATH, Item())
         bus.exportObject(MENU_PATH, Menu())
         checkTray()
+        // The answer can take a moment, and the window should not wait for it.
+        Thread({ watchMotion() }, "desktop-settings").apply { isDaemon = true }.start()
+    }
+
+    private fun watchMotion() {
+        val asking = ConcurrentHashMap<Pair<String, String>, Boolean>()
+        fun note(place: Pair<String, String>, value: Variant<*>) { STILL[place]?.let { asking[place] = it(value.value) } }
+        fun tell() = onEvent(DesktopEvent.Still(asking.containsValue(true)))
+        attempt {
+            bus.addSigHandler(DesktopSettings.SettingChanged::class.java) { signal ->
+                val place = signal.namespace to signal.key
+                if (place in STILL) { note(place, signal.value); tell() }
+            }
+            bus.getRemoteObject("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", DesktopSettings::class.java)
+                .ReadAll(STILL.keys.map { it.first }.toTypedArray())
+                .forEach { (namespace, values) -> values.forEach { (key, value) -> note(namespace to key, value) } }
+            if (asking.containsValue(true)) tell()
+        }
     }
 
     /** Joins the tray when one appears, for example after the bar restarts. */

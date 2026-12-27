@@ -1,6 +1,8 @@
 package tidewise.app
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -177,5 +179,17 @@ class AppTest : AppTesting() {
         onNodeWithText("Settings").performClick()
         onNodeWithText("Sky follows the clock").performScrollTo().performClick()
         assertTrue(!model.state.settings.skyFollowsClock)
+    }
+
+    @Test
+    fun theDesktopCanAskForLessMotion() = start(still = false) { model ->
+        model.desktopStill = true
+        onNodeWithText("Settings").performClick()
+        onNodeWithText("Reduce motion").performScrollTo().assertIsOn().assertIsNotEnabled()
+        onNodeWithText("On, because your desktop asks for it.").assertExists()
+        assertTrue(!model.state.settings.reducedMotion)
+        model.desktopStill = false
+        onNodeWithText("Reduce motion").assertIsOff().performClick()
+        assertTrue(model.state.settings.reducedMotion)
     }
 }

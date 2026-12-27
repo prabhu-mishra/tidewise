@@ -73,6 +73,31 @@ class LinuxDesktopTest {
 
     private fun next() = events.poll(5, TimeUnit.SECONDS)
 
+    private fun startSettings(vararg values: Pair<Pair<String, String>, Any>) {
+        shell.exportObject("/org/freedesktop/portal/desktop", object : DesktopSettings {
+            override fun getObjectPath() = "/org/freedesktop/portal/desktop"
+            override fun ReadAll(namespaces: Array<String>) =
+                values.groupBy { it.first.first }.filterKeys { it in namespaces }.mapValues { (_, all) -> all.associate { it.first.second to Variant(it.second) } }
+        })
+        shell.requestBusName("org.freedesktop.portal.Desktop")
+    }
+
+    private fun change(namespace: String, key: String, value: Any) =
+        shell.sendMessage(DesktopSettings.SettingChanged("/org/freedesktop/portal/desktop", namespace, key, Variant(value)))
+
+    @Test
+    fun theDesktopsWishForLessMotionIsHeardAndFollowed() {
+        startSettings(("org.gnome.desktop.interface" to "enable-animations") to false, ("org.freedesktop.appearance" to "color-scheme") to UInt32(1))
+        LinuxDesktop.start(folder, address, events::add)!!.use {
+            assertEquals(DesktopEvent.Still(true), next())
+            change("org.gnome.desktop.interface", "enable-animations", true); assertEquals(DesktopEvent.Still(false), next())
+            change("org.kde.kdeglobals.KDE", "AnimationDurationFactor", "0"); assertEquals(DesktopEvent.Still(true), next())
+            change("org.kde.kdeglobals.KDE", "AnimationDurationFactor", "1.0"); assertEquals(DesktopEvent.Still(false), next())
+            change("org.freedesktop.appearance", "reduced-motion", UInt32(1)); assertEquals(DesktopEvent.Still(true), next())
+            change("org.freedesktop.appearance", "color-scheme", UInt32(2)); assertNull(events.poll(300, TimeUnit.MILLISECONDS))
+        }
+    }
+
     @Test
     fun notificationButtonsComeBackAsEvents() {
         LinuxDesktop.start(folder, address, events::add)!!.use { desktop ->

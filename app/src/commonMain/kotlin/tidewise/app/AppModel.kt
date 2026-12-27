@@ -99,6 +99,10 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
         tideOffer = state.careOn(today).sleep?.let { state.tideAfter(it, today) }
     }
 
+    /** True while the desktop itself asks for less motion. */
+    var desktopStill by mutableStateOf(false)
+    val still: Boolean get() = state.settings.reducedMotion || desktopStill
+
     /** One minute of slow breathing with the sea. Nothing about it is kept. */
     var breathing by mutableStateOf(false)
     var breaths = ONE_MINUTE
@@ -173,7 +177,7 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
     fun toggle(task: Task) {
         if (!task.done) { finished++; act(Pose.CHEER) }
         val found = state.voyage().found.size
-        settling = if (task.done || state.settings.reducedMotion) settling - task.id else settling + task.id
+        settling = if (task.done || still) settling - task.id else settling + task.id
         state = if (task.done) state.unfinish(task.id) else state.finish(task.id, today)
         state.voyage().found.drop(found).lastOrNull()?.let { note = Note("You reached ${it.label()}. The otter found ${it.gift.label()}.") }
     }

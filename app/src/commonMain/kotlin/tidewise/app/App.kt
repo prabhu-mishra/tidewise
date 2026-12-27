@@ -86,13 +86,13 @@ private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: B
         ThemeChoice.DARK -> true
     } || model.night != null
     val energy by animateFloatAsState(
-        model.state.energyOn(model.today).toFloat(), if (settings.reducedMotion) snap() else tween(280),
+        model.state.energyOn(model.today).toFloat(), if (model.still) snap() else tween(280),
     )
     // The night always has the calm colours of low tide.
     val tide = if (model.night == null) energy else 0f
-    val page = rememberLook(settings.water, dark, tide, settings.reducedMotion)
-    val looks = Looks(page, (if (dark) page else rememberLook(settings.water, true, tide, settings.reducedMotion)).onWater(), remember(settings.water, dark) { depths(settings.water, dark) }, surfaceOf(settings.water, dark), dark)
-    TideTheme(page, settings.reducedMotion) {
+    val page = rememberLook(settings.water, dark, tide, model.still)
+    val looks = Looks(page, (if (dark) page else rememberLook(settings.water, true, tide, model.still)).onWater(), remember(settings.water, dark) { depths(settings.water, dark) }, surfaceOf(settings.water, dark), dark)
+    TideTheme(page, model.still) {
         val gifts = remember(model.state.sailed, model.state.wearing) { model.state.gifts() }
         CompositionLocalProvider(LocalGifts provides gifts, LocalLooks provides looks) { content(energy, dark) }
     }
