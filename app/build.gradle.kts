@@ -29,11 +29,14 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "tidewise.app.MainKt"
+        javaHome = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }.get().metadata.installationPath.asFile.path
         nativeDistributions {
             packageName = "tidewise"
             packageVersion = "0.1.0"
             description = "A calm planner that follows your energy"
             licenseFile.set(rootProject.file("LICENSE"))
+            modules("java.instrument", "jdk.unsupported")
+            linux { iconFile.set(file("src/desktopMain/resources/tidewise.png")) }
         }
     }
 }

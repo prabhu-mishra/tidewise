@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <clipPath id="tile"><rect x="12" y="12" width="232" height="232" rx="58"/></clipPath>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="#16353a"/>
+    <circle cx="178" cy="86" r="36" fill="#ffa184"/>
+    <path d="M0 160 C40 142 76 142 128 158 S216 176 256 154 V256 H0Z" fill="#2f8f88"/>
+    <g transform="rotate(-5 122 130)">
+      <path d="M122 60 L166 132 H78Z" fill="#ffffff"/>
+      <path d="M122 60 L166 132 H122Z" fill="#cfe3e1"/>
+      <path d="M46 118 L78 132 H166 L198 118 L160 192 H84Z" fill="#ffffff"/>
+      <path d="M122 132 H166 L198 118 L160 192 H122Z" fill="#dcebe9"/>
+    </g>
+    <path d="M0 178 C38 160 80 162 128 176 S214 192 256 170 V256 H0Z" fill="#63d2c6"/>
+    <path d="M0 214 C44 200 84 202 130 212 S218 224 256 208 V256 H0Z" fill="#4dbbb0"/>
+  </g>
+</svg>

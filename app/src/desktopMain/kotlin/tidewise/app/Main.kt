@@ -5,6 +5,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toKotlinLocalDate
+import org.jetbrains.skia.Image
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
@@ -24,6 +27,11 @@ import java.io.IOException
 import java.nio.file.Path
 
 private fun systemDay(): LocalDate = java.time.LocalDate.now().toKotlinLocalDate()
+
+private val icon by lazy {
+    val bytes = FileStore::class.java.getResourceAsStream("/tidewise.png")!!.use { it.readBytes() }
+    BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
+}
 
 fun main() {
     val store = FileStore(FileStore.defaultFolder())
@@ -39,6 +47,7 @@ fun main() {
         Window(
             onCloseRequest = { store.save(model.state); exitApplication() },
             title = "Tidewise",
+            icon = icon,
             state = rememberWindowState(size = DpSize(1240.dp, 860.dp)),
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 560) }

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tidewise
+GenericName=Day planner
+Comment=A calm planner that follows your energy
+Exec=tidewise
+Icon=tidewise
+Terminal=false
+Categories=Office;Calendar;
+Keywords=tasks;todo;planner;energy;
+StartupWMClass=tidewise-app-MainKt
