@@ -97,7 +97,7 @@ private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraint
     }
     val pool: @Composable (Modifier) -> Unit = { TideControl(shown, energy, model.finished, model.added, model.gesture, { model.act(Pose.WAVE) }, model::setEnergy, it.height(230.dp)) }
     if (maxWidth > 640.dp) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(236.dp), content = words)
+        Column(Modifier.width(300.dp), content = words)
         pool(Modifier.weight(1f))
     } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(content = words)

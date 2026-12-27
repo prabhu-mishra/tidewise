@@ -40,7 +40,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tidewise.core.Task
@@ -151,7 +150,7 @@ fun App(model: AppModel, computer: Computer) {
                     Column(Modifier.widthIn(max = 1480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                         // In a narrow window the tabs go below the name.
                         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
+                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, softWrap = false)
                             Segments(Screen.entries.map { it to it.title }, screen, { screen = it }, role = Role.Tab)
                         }
                         when (screen) {

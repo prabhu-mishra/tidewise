@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tidewise.core.Water
@@ -63,7 +64,7 @@ fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
                 outline = Color(0xFF8A979A), outlineVariant = lifted(0.17f),
             ),
             SeaColors(
-                sky = lerp(colors.base, colors.high, 0.07f), sea = lerp(colors.base, accent, 0.30f), sun = lerp(colors.base, colors.middle, 0.35f),
+                sky = lerp(colors.base, colors.high, 0.07f), sea = lerp(colors.base, colors.high, 0.30f), sun = lerp(colors.base, colors.middle, 0.35f),
                 tint = lifted(0.045f).copy(alpha = 0.60f), edge = Color.White.copy(alpha = 0.26f), card = Color.White.copy(alpha = 0.075f),
             ),
         )
@@ -79,7 +80,7 @@ fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
                 outline = Color(0xFF657376), outlineVariant = lerp(base, Color.Black, 0.13f),
             ),
             SeaColors(
-                sky = lerp(colors.base, colors.high, 0.09f), sea = lerp(colors.base, accent, 0.30f), sun = lerp(colors.base, colors.middle, 0.30f),
+                sky = lerp(colors.base, colors.high, 0.09f), sea = lerp(colors.base, colors.high, 0.30f), sun = lerp(colors.base, colors.middle, 0.30f),
                 tint = Color.White.copy(alpha = 0.55f), edge = Color.White.copy(alpha = 0.95f), card = Color.White.copy(alpha = 0.78f),
             ),
         )
@@ -104,17 +105,22 @@ fun blend(from: Look, to: Look, part: Float): Look {
     )
 }
 
-private val type = Typography().run {
-    copy(
-        displayLarge = TextStyle(fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-3).sp),
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-        bodyLarge = bodyLarge.copy(letterSpacing = 0.sp),
-        bodyMedium = bodyMedium.copy(letterSpacing = 0.sp),
-        labelLarge = labelLarge.copy(letterSpacing = 0.sp),
-        bodySmall = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
-    )
-}
+/** The round letters have tall lines, made for many scripts. This keeps them close to their neighbours. */
+private fun title(size: Float, line: Float, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
+    fontFamily = TitleFont, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight,
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+)
+
+private fun text(size: Float, line: Float, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = TextFont, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+
+private val type = Typography(
+    displayLarge = title(76f, 78f, FontWeight.Bold), displayMedium = title(52f, 56f), displaySmall = title(40f, 44f),
+    headlineLarge = title(34f, 38f), headlineMedium = title(29f, 34f), headlineSmall = title(25f, 30f),
+    titleLarge = title(25f, 30f, FontWeight.Bold), titleMedium = title(18.5f, 24f), titleSmall = title(16f, 21f),
+    bodyLarge = text(17f, 23f), bodyMedium = text(15.5f, 21f), bodySmall = text(14f, 18.5f),
+    labelLarge = text(15.5f, 20f, FontWeight.Medium), labelMedium = text(14f, 18f, FontWeight.Medium), labelSmall = text(13f, 17f, FontWeight.Medium),
+)
 
 private val shapes = Shapes(
     small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp),

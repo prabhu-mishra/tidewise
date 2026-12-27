@@ -67,3 +67,5 @@ Features start as a written spec in [`specs/`](specs), then become tests, then c
 ## License
 
 [MIT](LICENSE)
+
+The letters are [Baloo 2](https://github.com/EkType/Baloo2) and [Anek](https://github.com/EkType/Anek), under the SIL Open Font License. Their licences are next to the font files.

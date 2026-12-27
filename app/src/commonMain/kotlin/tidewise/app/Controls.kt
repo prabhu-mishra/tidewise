@@ -97,7 +97,7 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
                     .selectable(value == selected, null, touch(CircleShape, if (value == selected) colors.onPrimary else colors.primary), role = role) { onSelect(value) }
                     .defaultMinSize(minHeight = if (small) 26.dp else 32.dp).padding(horizontal = if (small) 11.dp else 16.dp, vertical = if (small) 3.dp else 6.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(name, color = ink, style = MaterialTheme.typography.labelLarge) }
+            ) { Text(name, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

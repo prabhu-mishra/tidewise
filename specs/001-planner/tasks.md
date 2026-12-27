@@ -45,7 +45,7 @@
 ## A look of our own (spec 007)
 
 - [x] Our own words, and yellow for mid tide
-- [ ] Letters
+- [x] Letters
 - [ ] The sea on top, and days as layers
 - [ ] A sky that follows the clock
 - [ ] Shell, kelp blanket and breathing
