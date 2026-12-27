@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,27 +23,31 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import kotlin.math.PI
 import kotlin.math.sin
 
 /** The blurred scene is kept this many times smaller, which makes the glass cheap to draw. */
 private const val SMALLER = 6f
 
-private class Frost(val layer: GraphicsLayer, val energy: Float, val colors: SeaColors)
+private class Frost(val picture: State<ImageBitmap?>, val colors: SeaColors)
 
 private val LocalFrost = staticCompositionLocalOf<Frost?> { null }
 
@@ -49,21 +55,25 @@ private val LocalFrost = staticCompositionLocalOf<Frost?> { null }
 @Composable
 fun Sea(energy: Float, glass: Boolean, content: @Composable BoxScope.() -> Unit) {
     val colors = LocalSea.current
-    val layer = rememberGraphicsLayer()
-    Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) {
-            if (!glass) {
-                drawRect(colors.sky)
-                return@Canvas
-            }
-            val whole = size
-            layer.record(Density(density, fontScale), layoutDirection, IntSize((whole.width / SMALLER).toInt() + 1, (whole.height / SMALLER).toInt() + 1)) {
-                scale(1 / SMALLER, Offset.Zero) { scene(whole, energy, colors) }
-            }
-            layer.renderEffect = BlurEffect(5f, 5f, TileMode.Clamp)
-            scene(whole, energy, colors)
-        }
-        CompositionLocalProvider(LocalFrost provides if (glass) Frost(layer, energy, colors) else null) { content() }
+    val sharp = rememberGraphicsLayer()
+    val blurred = rememberGraphicsLayer()
+    val picture = remember { mutableStateOf<ImageBitmap?>(null) }
+    var room by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    // Blurring is slow, so it happens once for each tide and not again for every frame of the water.
+    LaunchedEffect(room, energy, colors, glass) {
+        if (!glass || room == IntSize.Zero) return@LaunchedEffect
+        val small = IntSize((room.width / SMALLER).toInt() + 1, (room.height / SMALLER).toInt() + 1)
+        sharp.record(density, direction, small) { scale(1 / SMALLER, Offset.Zero) { scene(room.toSize(), energy, colors) } }
+        sharp.renderEffect = BlurEffect(5f, 5f, TileMode.Clamp)
+        blurred.record(density, direction, small) { drawLayer(sharp) }
+        picture.value = blurred.toImageBitmap()
+    }
+    Box(Modifier.fillMaxSize().onSizeChanged { room = it }) {
+        Canvas(Modifier.fillMaxSize()) { if (glass) scene(size, energy, colors) else drawRect(colors.sky) }
+        val frost = remember(glass, colors) { if (glass) Frost(picture, colors) else null }
+        CompositionLocalProvider(LocalFrost provides frost) { content() }
     }
 }
 
@@ -96,7 +106,9 @@ fun Modifier.glass(shape: Shape = MaterialTheme.shapes.large): Modifier {
         .border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.25f))), shape)
         .clip(shape)
         .drawBehind {
-            translate(-at.x, -at.y) { scale(SMALLER, Offset.Zero) { drawLayer(frost.layer) } }
+            val picture = frost.picture.value
+            if (picture == null) drawRect(frost.colors.sky)
+            else translate(-at.x, -at.y) { scale(SMALLER, Offset.Zero) { drawImage(picture, filterQuality = FilterQuality.Medium) } }
             drawRect(frost.colors.tint)
             drawRect(Brush.verticalGradient(listOf(edge.copy(alpha = edge.alpha * 0.30f), edge.copy(alpha = 0f)), endY = 56.dp.toPx()))
         }
