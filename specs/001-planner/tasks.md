@@ -14,4 +14,10 @@
 - [ ] App icon
 - [ ] Install from GitHub on Linux with one script
 
+## Touch, themes and glass (spec 002)
+
+- [x] Answers to every press
+- [x] Five themes
+- [x] Glass panels over a sea and sun
+
 Later: `.deb`, `.rpm` and AUR packages, reminders, then other systems.
