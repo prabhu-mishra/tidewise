@@ -31,6 +31,8 @@ A mouse works like on the desktop.
 |---|---|
 | An open sheet | The screen below it |
 | An open note in a narrow window | The list of notes |
+| Good night, or choosing what to focus on | Today |
+| Focusing | Leaves the app, while the time goes on |
 | Any other screen | Today |
 | Today | Leaves the app |
 

@@ -2,13 +2,13 @@
 
 # Tidewise
 
-A calm desktop planner that follows your energy.
+A calm planner for your desktop and your phone that follows your energy.
 
 Some days you have plenty of energy, some days you don't. Set your tide, and Tidewise keeps what matters today and suggests lighter days for the rest. Raise it again and everything comes back.
 
 <img src="docs/today.png" width="820" alt="Today in Tidewise: an otter in a paper boat on the sea, and below it each day as a deeper layer of water with its tasks">
 
-> **Status:** early development. Linux comes first. Other systems will follow.
+> **Status:** early development. Linux comes first. Android can be built from source and is being tried out. Other systems will follow.
 
 ## What it does
 
@@ -83,6 +83,17 @@ cd tidewise
 To see changes live while you edit, use `./gradlew :app:hotRunDesktop --auto`. Set `TIDEWISE_DATA` to a test folder to keep your own tasks out of it.
 
 Run the tests with `./gradlew allTests`.
+
+### Android
+
+For Android 8 or newer. You also need the Android SDK, with its folder in `ANDROID_HOME` or in `local.properties` as `sdk.dir`.
+
+```sh
+./gradlew :android:assembleTrial
+adb install -r android/build/outputs/apk/trial/android-trial.apk
+```
+
+The app has no permission to use the network. Your planner stays inside it, so **Save a backup** in Settings is the way to keep a copy or to bring your tasks over from the desktop. Reminders come while the app is closed too.
 
 ## How it is developed
 

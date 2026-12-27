@@ -225,7 +225,7 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
             return@Themed
         }
         if (focusing) {
-            MaterialTheme.colorScheme.onBackground.let { computer.Bars(it, it) }
+            computer.Bars(MaterialTheme.colorScheme.onBackground, MaterialTheme.colorScheme.onPrimary)
             Surface(Modifier.fillMaxSize()) { FocusScreen(model, computer) }
             return@Themed
         }
