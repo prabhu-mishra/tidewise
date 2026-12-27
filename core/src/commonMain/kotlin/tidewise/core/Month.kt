@@ -15,7 +15,7 @@ fun monthOf(date: LocalDate): List<LocalDate> {
 }
 
 /** [coming] holds repeats that are not tasks yet. */
-data class CalendarDay(val date: LocalDate, val tasks: List<Task>, val coming: List<Task>)
+data class CalendarDay(val date: LocalDate, val tasks: List<Task>, val coming: List<Task>, val birthdays: List<Birthday> = emptyList())
 
 private val byTime = compareBy<Task>({ it.done }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
 
@@ -29,5 +29,5 @@ fun PlannerState.calendar(days: List<LocalDate>, today: LocalDate): List<Calenda
         generateSequence(rule.nextAfter(maxOf(task.scheduled, today)), rule::nextAfter).takeWhile { it <= days.last() }
             .filter { it >= days.first() && it != task.date }.map { it to task }
     }.groupBy({ it.first }, { it.second })
-    return days.map { CalendarDay(it, here[it].orEmpty().sortedWith(byTime), coming[it].orEmpty().sortedWith(byTime)) }
+    return days.map { CalendarDay(it, here[it].orEmpty().sortedWith(byTime), coming[it].orEmpty().sortedWith(byTime), birthdaysOn(it)) }
 }

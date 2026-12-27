@@ -63,6 +63,11 @@ enum class Icon(private val vessel: String, private val lines: String = "") {
     LETTERS(ring(16.8f, 15.8f, 3.6f), "M20.4 12.2v7.2M2.8 19.4l4.7-14.5 4.5 13.7M4.3 14.7h5.9"),
     PIN("M9 3.5h6l-.8 6.3 3.3 3.2v1.5h-11V13l3.3-3.2z", "M12 14.5v6"),
 
+    CLOCK(ring(12f, 12f, 8.7f), "M12 7v5.2l3.4 2"),
+    CART("M5.9 7.5h14.6l-1.7 6.6a2 2 0 0 1-1.9 1.5H9.4a2 2 0 0 1-1.9-1.5z " + ring(9.8f, 19.4f, 1.3f) + ring(16.6f, 19.4f, 1.3f), "M2.8 4h1.5a1 1 0 0 1 1 .8l.6 2.7"),
+    COIN(ring(12f, 12f, 8.7f), "M8.7 7.6h6.6M8.7 10.4h6.6M8.7 7.6h1.8a2.75 2.75 0 0 1 0 5.5H8.7l4.6 4"),
+    CAKE(block(4f, 11f, 16f, 9.2f, 2.2f), "M4 14.6c1.35 1.5 2.65 1.5 4 0 1.35 1.5 2.65 1.5 4 0 1.35 1.5 2.65 1.5 4 0 1.35 1.5 2.65 1.5 4 0M12 11V7.6M12 4.9V3.8"),
+
     // To choose for habits and trackers
     DROP("M12 3.2c3.7 4.6 6.2 7.7 6.2 11a6.2 6.2 0 0 1-12.4 0c0-3.3 2.5-6.4 6.2-11z"),
     CUP("M4.5 8.5h12v6.2a4.8 4.8 0 0 1-4.8 4.8H9.3a4.8 4.8 0 0 1-4.8-4.8z", "M16.5 10h1.3a2.5 2.5 0 0 1 0 5h-1.5M8.3 5.5V3.8M12.7 5.5V3.8"),
@@ -99,9 +104,11 @@ val Sign.icon: Icon get() = Icon.valueOf(name)
 fun Sign.label(): String = name.lowercase().replaceFirstChar(Char::uppercase)
 
 val DayPart.icon: Icon get() = when (this) {
+    DayPart.TIME_LEFT -> Icon.CLOCK
     DayPart.WEEK -> Icon.CALENDAR
     DayPart.HABITS -> Icon.POOLS
     DayPart.SELF_CARE -> Icon.HEART
+    DayPart.MEDICINE -> Icon.PILL
     DayPart.FITNESS -> Icon.DUMBBELL
     DayPart.TRACKERS -> Icon.BARS
     DayPart.COMING_UP -> Icon.HOURGLASS

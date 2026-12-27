@@ -53,6 +53,8 @@ private fun PlannerState.broughtUpFrom(version: Int, root: JsonObject): PlannerS
     if (version < 6 && glass == false) state = state.copy(settings = state.settings.copy(design = Design.PAPER))
     // Version 8 added a screen that an older file cannot have turned off.
     if (version < 8) state = state.copy(settings = state.settings.copy(places = state.settings.places + Place.NOTES))
+    // Version 9 added a part that is on. Medicine and Home stay off until the user turns them on.
+    if (version < 9) state = state.copy(settings = state.settings.copy(parts = state.settings.parts + DayPart.TIME_LEFT))
     return state
 }
 
@@ -63,9 +65,13 @@ private fun PlannerState.isSound(): Boolean =
         care.values.all { it.cups >= 0 && it.moved >= 0 && it.focused >= 0 } &&
         sailed >= 0 && tasks.all { it.sailed >= 0 } &&
         bottles.distinctBy { it.id }.size == bottles.size &&
-        listOf(habits.map { it.id to it.title }, routine.map { it.id to it.title }, workouts.map { it.id to it.title }, trackers.map { it.id to it.title })
+        listOf(habits.map { it.id to it.title }, routine.map { it.id to it.title }, workouts.map { it.id to it.title }, trackers.map { it.id to it.title },
+            shopping.map { it.id to it.title }, bills.map { it.id to it.title }, spending.map { it.id to it.title }, medicines.map { it.id to it.title }, birthdays.map { it.id to it.name })
             .all { list -> list.distinctBy { it.first }.size == list.size && list.all { (id, title) -> id.isNotBlank() && title.isNotBlank() } } &&
         memos.distinctBy { it.id }.size == memos.size && memos.all { it.id.isNotBlank() } &&
         workouts.all { it.minutes in MINUTES_RANGE } && habits.all { it.days.isNotEmpty() && it.days.all { day -> day in 1..7 } } &&
         trackers.all { it.values.values.all { value -> value in 1..1440 } } &&
+        bills.all { it.paise in 1..MOST_PAISE && it.every in EVERY_CHOICES && it.day in 1..31 } && spending.all { it.paise in 1..MOST_PAISE } &&
+        medicines.all { it.times.isNotEmpty() && it.days.isNotEmpty() && it.days.all { day -> day in 1..7 } } &&
+        birthdays.all { isDayOfYear(it.month, it.day) && it.before in BIRTHDAY_CHOICES } &&
         settings.lowBudget >= 0 && settings.mediumBudget >= 0 && settings.remindBefore in 0..1440

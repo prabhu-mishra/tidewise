@@ -9,11 +9,15 @@ import kotlinx.serialization.Serializable
 
 /** The parts of My day. Each can be turned off. */
 @Serializable
-enum class DayPart { WEEK, HABITS, SELF_CARE, FITNESS, TRACKERS, COMING_UP, TASKS }
+enum class DayPart { TIME_LEFT, WEEK, HABITS, SELF_CARE, MEDICINE, FITNESS, TRACKERS, COMING_UP, TASKS }
 
 /** The screens that can be turned off. */
 @Serializable
-enum class Place { MY_DAY, WEEK, NOTES, VOYAGE, LOGBOOK }
+enum class Place { MY_DAY, WEEK, NOTES, VOYAGE, LOGBOOK, HOME }
+
+/** The halves of Home. Each can be turned off. */
+@Serializable
+enum class HomePart { SHOPPING, MONEY }
 
 /** [days] uses 1 for Monday to 7 for Sunday. [small] is what is enough on a low day. */
 @Serializable
@@ -61,10 +65,10 @@ fun weekOf(date: LocalDate): List<LocalDate> {
     return (0..6).map(monday::plusDays)
 }
 
-private fun Set<LocalDate>.toggle(date: LocalDate) = if (date in this) this - date else this + date
+internal fun <T> Set<T>.toggle(item: T): Set<T> = if (item in this) this - item else this + item
 
 /** Adds [item], or replaces the one with the same id. */
-private fun <T> List<T>.with(item: T, id: (T) -> String): List<T> =
+internal fun <T> List<T>.with(item: T, id: (T) -> String): List<T> =
     if (any { id(it) == id(item) }) map { if (id(it) == id(item)) item else it } else this + item
 
 fun PlannerState.saveHabit(habit: Habit) = copy(habits = habits.with(habit) { it.id })
@@ -111,8 +115,8 @@ fun PlannerState.comingUp(today: LocalDate): List<Task> =
 /** Brings every missed appointment to today. */
 fun PlannerState.bringMissed(today: LocalDate): PlannerState = missed(today).fold(this) { state, task -> state.moveTo(task.id, today, today) }
 
-/** What is still open in My day. */
-data class StillOpen(val habits: Int, val routine: Half?)
+/** What is still open in My day. [doses] counts the medicine whose time has come. */
+data class StillOpen(val habits: Int, val routine: Half?, val doses: Int = 0)
 
 private val EVENING = LocalTime(16, 0)
 
@@ -121,7 +125,8 @@ fun PlannerState.stillOpen(today: LocalDate, now: LocalTime): StillOpen? {
     val left = if (DayPart.HABITS in settings.parts) habits.count { it.isOn(today) && today !in it.done } else 0
     val half = if (now < EVENING) Half.MORNING else Half.EVENING
     val routineLeft = DayPart.SELF_CARE in settings.parts && routineFor(half, levelOf(energyOn(today))).any { today !in it.done }
-    return StillOpen(left, half.takeIf { routineLeft }).takeIf { left > 0 || routineLeft }
+    val doses = openDoses(today).count { it.time <= now }
+    return StillOpen(left, half.takeIf { routineLeft }, doses).takeIf { left > 0 || routineLeft || doses > 0 }
 }
 
 private const val HABIT = "habit "

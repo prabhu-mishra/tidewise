@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 8
+const val STATE_VERSION = 9
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -98,8 +98,11 @@ data class Settings(
     val dropSound: Boolean = false,
     /** False keeps the sky at midday. */
     val skyFollowsClock: Boolean = true,
-    val parts: Set<DayPart> = DayPart.entries.toSet(),
-    val places: Set<Place> = Place.entries.toSet(),
+    val parts: Set<DayPart> = DayPart.entries.toSet() - DayPart.MEDICINE,
+    val places: Set<Place> = Place.entries.toSet() - Place.HOME,
+    val home: Set<HomePart> = HomePart.entries.toSet(),
+    /** Keeps the names of medicines out of reminders. */
+    val hideMedicine: Boolean = false,
     val letters: Letters = Letters.ROUND,
     val textSize: TextSize = TextSize.NORMAL,
     val span: Span = Span.MONTH,
@@ -122,6 +125,13 @@ data class PlannerState(
     val workouts: List<Workout> = emptyList(),
     val trackers: List<Tracker> = emptyList(),
     val memos: List<Memo> = emptyList(),
+    val shopping: List<ShopItem> = emptyList(),
+    /** Names of things bought before, the latest first. */
+    val bought: List<String> = emptyList(),
+    val bills: List<Bill> = emptyList(),
+    val spending: List<Spend> = emptyList(),
+    val medicines: List<Medicine> = emptyList(),
+    val birthdays: List<Birthday> = emptyList(),
 ) {
     fun energyOn(date: LocalDate): Int = energy[date] ?: 100
 }

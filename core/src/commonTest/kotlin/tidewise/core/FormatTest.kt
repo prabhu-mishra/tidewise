@@ -88,6 +88,31 @@ class FormatTest {
     }
 
     @Test
+    fun aFileFromBeforeHomeGetsTimeLeftAndNothingElse() {
+        val chosen = state.copy(settings = state.settings.copy(parts = setOf(DayPart.HABITS), places = setOf(Place.NOTES)))
+        var older = encodeState(chosen).replace("\"version\": $STATE_VERSION", "\"version\": 8")
+        for (name in listOf("home", "shopping", "bought", "bills", "spending", "medicines", "birthdays")) older = older.replace(Regex(",\\s*\"$name\": \\[[^\\]]*]"), "")
+        older = older.replace(Regex(",\\s*\"hideMedicine\": false"), "")
+        assertTrue(listOf("home", "bills", "hideMedicine").none { it in older })
+        assertEquals(Decoded.Ok(chosen.copy(settings = chosen.settings.copy(parts = setOf(DayPart.HABITS, DayPart.TIME_LEFT))), 8), decodeState(older))
+        assertEquals(Decoded.Ok(chosen), decodeState(encodeState(chosen)), "Turned off since")
+        assertTrue(DayPart.MEDICINE !in Settings().parts && Place.HOME !in Settings().places)
+    }
+
+    @Test
+    fun everythingAtHomeIsKept() {
+        val day = LocalDate(2026, 12, 28)
+        val full = state.addShopping(listOf("Milk" to "2 L", "Eggs" to "")) { "s" + newId() }.let { it.toggleShopping(it.shopping.last().id) }
+            .saveBill(Bill("b", "Rent", 12_000_50, day, 3, reminded = day)).payBill("b", day, "p").saveSpend(Spend("c", "Chai", 2000, day, SpendKind.FOOD))
+            .saveMedicine(Medicine("m", "Vitamin D", "1 tablet", listOf(LocalTime(8, 0), LocalTime(20, 30)), setOf(1, 2))).toggleDose("m", day, LocalTime(8, 0), day)
+            .saveBirthday(Birthday("a", "Anna", 2, 29, 2004, 7, LocalDate(2027, 2, 28)))
+        assertEquals(1, full.medicines.single().taken.size)
+        assertEquals(Decoded.Ok(full), decodeState(encodeState(full)))
+        val bad = listOf(full.copy(bills = full.bills + full.bills), full.copy(spending = full.spending.map { it.copy(paise = 0) }), full.copy(medicines = full.medicines.map { it.copy(times = emptyList()) }), full.copy(birthdays = full.birthdays.map { it.copy(day = 30) }))
+        for (one in bad) assertEquals(Decoded.Damaged, decodeState(encodeState(one)))
+    }
+
+    @Test
     fun anUnknownDesignBecomesGlass() =
         assertEquals(Decoded.Ok(state), decodeState(encodeState(state).replace("\"GLASS\"", "\"WOOD\"").replace("\"MATCH\"", "\"SPIKY\"")))
 }

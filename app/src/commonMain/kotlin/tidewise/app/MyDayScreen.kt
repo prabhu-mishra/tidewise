@@ -68,7 +68,7 @@ fun MyDayScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> U
                             DayPart.TRACKERS -> TrackersPart(model, day)
                             DayPart.COMING_UP -> ComingUpPart(model, onOpen)
                             DayPart.TASKS -> TasksPart(model, day, onOpen, onAdd)
-                            DayPart.WEEK -> Unit
+                            DayPart.WEEK, DayPart.TIME_LEFT, DayPart.MEDICINE -> Unit
                         }
                     }
                 }
