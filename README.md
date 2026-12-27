@@ -13,6 +13,8 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Rearranges your day as you drag the tide, and never loses a task
 - Keeps timed tasks where they are, so appointments stay put
 - Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
+- Gives you a sea otter for company. It drinks when you drink, works while you focus and sleeps when you say good night
+- Notices water, sleep, mood and movement without targets or streaks. Each part can be hidden
 - Reminds you before timed tasks, with Done and In 10 minutes on the notification
 - Works offline, with no account and no tracking
 

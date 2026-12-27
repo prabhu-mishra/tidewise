@@ -27,4 +27,11 @@
 - [x] Quick add window
 - [x] Start at login
 
+## The otter, care, focus and good night (spec 005)
+
+- [x] The otter and its seven poses
+- [x] Water, sleep, mood and movement
+- [x] Focus with one task, and sounds made by the app
+- [x] Good night
+
 Later: `.deb`, `.rpm` and AUR packages, then other systems.

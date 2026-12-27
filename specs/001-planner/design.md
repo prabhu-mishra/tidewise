@@ -4,7 +4,9 @@
 
 **Tide control:** the signature. A wide pool of water that rises and falls as you drag. Its surface moves gently. Not a battery.
 
-**Colour:** follows the tide. Deep teal when high, warm coral in the middle, soft violet when low. The shift is gradual.
+**Colour:** follows the tide. Deep teal when high, warm coral in the middle, soft violet when low. Each level keeps its own clear colour, and they blend just before the next.
+
+**The otter:** drawn in code, always in good spirits. It sits in the pool and answers what you do.
 
 **Movement:** tasks glide to their new day *while* you drag. A reduced-motion setting turns movement off.
 
@@ -18,3 +20,5 @@
 - **Week:** seven days, with earlier and later
 - **Patterns:** five weeks of energy, and averages by weekday
 - **Settings:** theme, budgets, reduced motion, export and import
+- **Focus:** one task, the otter at work, and water that sinks with the time
+- **Good night:** a dark sea, the otter asleep, and what comes first tomorrow
