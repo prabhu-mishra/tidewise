@@ -42,4 +42,5 @@ private fun PlannerState.isSound(): Boolean =
     tasks.distinctBy { it.id }.size == tasks.size &&
         tasks.all { it.id.isNotBlank() && it.title.isNotBlank() && it.minutes in MINUTES_RANGE } &&
         energy.values.all { it in 0..100 } &&
+        care.values.all { it.cups >= 0 && it.moved >= 0 && it.focused >= 0 } &&
         settings.lowBudget >= 0 && settings.mediumBudget >= 0 && settings.remindBefore in 0..1440

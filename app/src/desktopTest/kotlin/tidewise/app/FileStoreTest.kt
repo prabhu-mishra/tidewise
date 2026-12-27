@@ -2,6 +2,7 @@ package tidewise.app
 
 import kotlinx.datetime.LocalDate
 import tidewise.core.PlannerState
+import tidewise.core.STATE_VERSION
 import tidewise.core.Task
 import tidewise.core.add
 import tidewise.core.encodeState
@@ -84,12 +85,12 @@ class FileStoreTest {
 
     @Test
     fun aVersionOneFileOpensAndACopyIsKept() {
-        val old = encodeState(two).replace("\"version\": 2", "\"version\": 1")
+        val old = encodeState(two).replace("\"version\": $STATE_VERSION", "\"version\": 1")
         file.writeText(old)
         val store = store()
         assertEquals(Loaded(two), store.load(today))
         assertTrue(store.save(two))
-        assertTrue("\"version\": 2" in file.readText())
+        assertTrue("\"version\": $STATE_VERSION" in file.readText())
         assertEquals(old, folder.resolve(names().single { "version-1" in it }).readText())
         store().load(today)
         assertEquals(1, names().count { "version-1" in it })

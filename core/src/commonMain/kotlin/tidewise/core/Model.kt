@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 2
+const val STATE_VERSION = 3
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -44,6 +44,10 @@ enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 @Serializable
 enum class Water { LAGOON, KELP, SALT, GLOW, FOG }
 
+/** What to hear while focusing. */
+@Serializable
+enum class Ambience { NONE, RAIN, SEA, NIGHT }
+
 @Serializable
 data class Settings(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
@@ -57,6 +61,10 @@ data class Settings(
     val remindBefore: Int = 10,
     /** True once the user knows that closing the window keeps Tidewise in the tray. */
     val knowsTray: Boolean = false,
+    val care: Set<Care> = Care.entries.toSet(),
+    val ambience: Ambience = Ambience.NONE,
+    /** A drop when a task is finished. */
+    val dropSound: Boolean = false,
 )
 
 @Serializable
@@ -66,6 +74,7 @@ data class PlannerState(
     val energy: Map<LocalDate, Int> = emptyMap(),
     val lastDay: LocalDate,
     val settings: Settings = Settings(),
+    val care: Map<LocalDate, DayCare> = emptyMap(),
 ) {
     fun energyOn(date: LocalDate): Int = energy[date] ?: 100
 }
