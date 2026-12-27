@@ -1,0 +1,34 @@
+# Tidewise
+
+A calm desktop planner that follows your energy.
+
+Some days you have plenty of energy, some days you don't. Set your tide, and Tidewise keeps what matters today and suggests lighter days for the rest. Raise it again and everything comes back.
+
+> **Status:** early development. Linux comes first. Other systems will follow.
+
+## What it does
+
+- Rearranges your day as you drag the tide, and never loses a task
+- Keeps timed tasks where they are, so appointments stay put
+- Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
+- Works offline, with no account and no tracking
+
+## Build from source
+
+You need Git and Java 17 or newer to start the build. Gradle downloads the exact Java version it needs.
+
+```sh
+git clone https://github.com/prabhu-mishra/tidewise.git
+cd tidewise
+./gradlew :app:run
+```
+
+Run the tests with `./gradlew allTests`.
+
+## How it is developed
+
+Features start as a written spec in [`specs/`](specs), then become tests, then code. See [`AGENTS.md`](AGENTS.md).
+
+## License
+
+[MIT](LICENSE)
