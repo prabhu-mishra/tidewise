@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -25,8 +26,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -44,15 +47,14 @@ private val LocalWater = staticCompositionLocalOf { Water.LAGOON }
 fun PatternsScreen(model: AppModel, dark: Boolean) = CompositionLocalProvider(LocalWater provides model.state.settings.water) {
     val found = remember(model.state.energy, model.today) { model.state.patterns(model.today) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
+        PageTitle(
             when {
                 !found.enoughEntries -> "Set your tide for a week and a pattern shows up here."
                 found.lowest == null -> "Your energy is fairly even across the week."
                 else -> "${DAY_NAMES[found.lowest!! - 1]}s run low. ${DAY_NAMES[found.highest!! - 1]}s carry the most."
             },
-            style = MaterialTheme.typography.headlineMedium,
         )
-        Panel("Last five weeks") {
+        Panel("Last five weeks", Icon.CALENDAR) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 found.days.take(7).forEach { (date, _) ->
                     Text(date.weekday().take(3), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -74,7 +76,7 @@ fun PatternsScreen(model: AppModel, dark: Boolean) = CompositionLocalProvider(Lo
                 }
             }
         }
-        Panel("By day of the week") {
+        Panel("By day of the week", Icon.BARS) {
             Row(Modifier.fillMaxWidth().height(180.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 (1..7).forEach { day ->
                     val average = found.averages[day]
@@ -91,18 +93,18 @@ fun PatternsScreen(model: AppModel, dark: Boolean) = CompositionLocalProvider(Lo
         }
         Year(model, dark)
         val comebacks = remember(model.state.tasks, model.today) { model.state.comebacks(model.today) }
-        if (comebacks.isNotEmpty()) Panel("What you come back to") {
+        if (comebacks.isNotEmpty()) Panel("What you come back to", Icon.HEART) {
             comebacks.take(8).forEach { Text("${it.title}: ${if (it.thisWeek > 0) "${it.thisWeek} this week, " else ""}${it.recently} in the last five weeks") }
         }
         val usual = remember(model.state.care, model.state.energy, model.today) { model.state.careSummary(model.today) }
-        if (!usual.empty) Panel("What is usual") { usual.sentences().forEach { Text(it) } }
+        if (!usual.empty) Panel("What is usual", Icon.CLOCK) { usual.sentences().forEach { Text(it) } }
         Text("Low days are part of the plan. They never count against you.")
     }
 }
 
 /** One small square for each day, in the colour of its tide. */
 @Composable
-private fun Year(model: AppModel, dark: Boolean) = Panel("Your year in tides") {
+private fun Year(model: AppModel, dark: Boolean) = Panel("Your year in tides", Icon.TIDE) {
     val weeks = remember(model.state.energy, model.today) { model.state.year(model.today) }
     val water = LocalWater.current
     val tides = remember(water, dark) { (0..100).map { lookFor(water, it.toFloat(), dark).scheme.primary } }
@@ -135,14 +137,25 @@ private fun Year(model: AppModel, dark: Boolean) = Panel("Your year in tides") {
 private fun Water(value: Int, dark: Boolean) =
     Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceAtLeast(4) / 100f).background(lookFor(LocalWater.current, value.toFloat(), dark).scheme.primary))
 
+/** As high as a row with a choice in it, so the title stands in the same place on every screen. */
 @Composable
-fun PanelTitle(title: String, icon: Icon?, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
-    if (icon != null) Glyph(icon, ink = MaterialTheme.colorScheme.primary, size = 22.sp)
-    Text(title, style = MaterialTheme.typography.titleMedium)
+fun PageTitle(title: String) {
+    val style = MaterialTheme.typography.headlineMedium
+    val spare = with(LocalDensity.current) { maxOf(32.dp, MaterialTheme.typography.labelLarge.lineHeight.toDp() + 12.dp) + 8.dp - style.lineHeight.toDp() }
+    Text(title, Modifier.padding(vertical = (spare / 2).coerceAtLeast(0.dp)).semantics { heading() }, style = style)
+}
+
+/** As high as a row with a small button, so titles of panels beside each other are in line. */
+@Composable
+fun PanelTitle(title: String, icon: Icon, modifier: Modifier = Modifier) = Row(
+    modifier.heightIn(min = with(LocalDensity.current) { maxOf(30.dp, MaterialTheme.typography.labelLarge.lineHeight.toDp() + 10.dp) }), Arrangement.spacedBy(9.dp), Alignment.CenterVertically,
+) {
+    Glyph(icon, ink = MaterialTheme.colorScheme.primary, size = 22.sp)
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable
-fun Panel(title: String, icon: Icon? = null, content: @Composable () -> Unit) {
+fun Panel(title: String, icon: Icon, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().material(Part.PANEL).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelTitle(title, icon)
         content()

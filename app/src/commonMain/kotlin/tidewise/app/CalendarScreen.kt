@@ -71,7 +71,7 @@ fun CalendarScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -
 @Composable
 fun CalendarHead(title: String, span: @Composable () -> Unit, isNow: Boolean, onEarlier: () -> Unit, onNow: () -> Unit, onLater: () -> Unit) =
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.headlineMedium)
+        PageTitle(title)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             span()
             Action("Earlier", onEarlier)

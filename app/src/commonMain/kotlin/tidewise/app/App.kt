@@ -232,8 +232,10 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
                     }
                 } else BoxWithConstraints {
                     val side = if (maxWidth < 640.dp) 16.dp else 32.dp
+                    val room = maxHeight
+                    val scroll = rememberScrollState()
                     Column(
-                        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = side, vertical = 20.dp),
+                        Modifier.verticalScroll(scroll).fillMaxWidth().padding(horizontal = side, vertical = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Column(Modifier.widthIn(max = WIDEST).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -242,7 +244,7 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
                                 Screen.TODAY -> Unit
                                 Screen.MY_DAY -> MyDayScreen(model, computer, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                                 Screen.CALENDAR -> CalendarScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
-                                Screen.NOTES -> NotesScreen(model, computer::time)
+                                Screen.NOTES -> NotesScreen(model, computer::time, room - 20.dp, scroll)
                                 Screen.VOYAGE -> VoyageScreen(model)
                                 Screen.LOGBOOK -> PatternsScreen(model, dark)
                                 Screen.HOME -> HomeScreen(model)

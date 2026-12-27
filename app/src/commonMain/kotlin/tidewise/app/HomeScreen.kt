@@ -69,7 +69,7 @@ import tidewise.core.toggleShopping
 @Composable
 fun HomeScreen(model: AppModel) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     val parts = model.state.settings.home
-    Text("Home", style = MaterialTheme.typography.headlineMedium)
+    PageTitle("Home")
     if (parts.isEmpty()) Text("Both parts are turned off. You can turn them on again in Settings.")
     val gap = Arrangement.spacedBy(16.dp)
     val shopping = HomePart.SHOPPING in parts

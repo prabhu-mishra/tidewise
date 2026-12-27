@@ -582,4 +582,17 @@ class Gallery {
             }.use { it.render(0).encodeToData(EncodedImageFormat.PNG)!!.bytes.let(folder!!.resolve("poses.png")::writeBytes) }
         }
     }
+
+    /** Every screen at three widths, to see them beside each other. */
+    @Test
+    fun everyScreen() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            val light = Settings(theme = ThemeChoice.LIGHT)
+            for ((name, look, size) in listOf(
+                Triple("narrow", light, 420 to 1100), Triple("narrow-huge", light.copy(textSize = TextSize.HUGE), 420 to 1100), Triple("medium", light.copy(design = Design.CLAY), 1240 to 900),
+                Triple("wide", light.copy(theme = ThemeChoice.DARK, design = Design.PAPER), 1920 to 1200),
+            )) for (screen in Screen.entries) draw("every-$name-${screen.ordinal}", notes(home(60, look)), size.first, size.second, screen)
+        }
+    }
 }

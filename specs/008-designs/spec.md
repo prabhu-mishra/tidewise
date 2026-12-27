@@ -29,6 +29,16 @@ A box for many lines has the corners of a card. The name of a box stands above i
 - Settings shows a small sample of each design, drawn in that design.
 - **Reduce motion** stops the bubbles, the glint and the bounce.
 
+## In line
+
+| Situation | Result |
+|---|---|
+| Going from one screen to another | The title stands at the same height and side on every screen but Today, in every size and kind of letters |
+| Panels beside each other, one with a button in its title | Their titles are at the same height |
+| Any panel | Its title has an icon |
+| An open note in a high window | Its page reaches down to 20 above the lower edge, and is never lower than 420 |
+| Settings in a window 420 wide | The three designs stand beside each other, smaller. The waters stand in rows of three |
+
 ## Saving
 
 The file format is now version 6. "Glass" is replaced by the design.

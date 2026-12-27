@@ -48,7 +48,7 @@ fun MyDayScreen(model: AppModel, computer: Computer, onOpen: (Task) -> Unit, onA
     val day = if (DayPart.WEEK in parts) model.day else model.today
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Text(if (day == model.today) "My day" else "${day.weekday()}, ${day.short()}", style = MaterialTheme.typography.headlineMedium)
+            PageTitle(if (day == model.today) "My day" else "${day.weekday()}, ${day.short()}")
             if (DayPart.WEEK in parts) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Action("Week before", { model.day = day.plusDays(-7) }, small = true)
                 if (day != model.today) Action("Today", { model.day = model.today }, Modifier.semantics { contentDescription = "Back to today" }, small = true)

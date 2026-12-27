@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDateTime
@@ -77,18 +78,27 @@ interface Computer {
 fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
     val settings = model.state.settings
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        PageTitle("Settings")
         val left = @Composable {
             Panel("Look", Icon.DROP) {
-                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Water.entries.forEach { water -> Swatch(water, settings.water == water, dark) { model.settings { it.copy(water = water) } } }
+                BoxWithConstraints {
+                    // Five in a row, or three when there is less room.
+                    val width = if (maxWidth < 640.dp) minOf(112.dp, (maxWidth - 20.dp) / 3 - 8.dp) else 112.dp
+                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = if (maxWidth < 640.dp) 3 else 5) {
+                        Water.entries.forEach { water -> Swatch(water, settings.water == water, dark, width) { model.settings { it.copy(water = water) } } }
+                    }
                 }
                 Segments(
                     listOf(ThemeChoice.SYSTEM to "Match system", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark"),
                     settings.theme, { choice -> model.settings { it.copy(theme = choice) } },
                 )
-                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Design.entries.forEach { design -> Sample(design, settings.corners, settings.design == design) { model.settings { it.copy(design = design) } } }
+                BoxWithConstraints {
+                    // Always beside each other, so they are easy to compare.
+                    val gap = if (maxWidth < 560.dp) 2.dp else 14.dp
+                    val width = minOf(172.dp, (maxWidth - gap * 2) / 3 - 12.dp)
+                    Row(Modifier.selectableGroup(), Arrangement.spacedBy(gap)) {
+                        Design.entries.forEach { design -> Sample(design, settings.corners, settings.design == design, width) { model.settings { it.copy(design = design) } } }
+                    }
                 }
                 Text("Corners")
                 Segments(
@@ -207,8 +217,10 @@ private fun LetterSample(letters: Letters, on: Boolean, onClick: () -> Unit) {
 
 /** A small panel with a box and a button, made of what it stands for. */
 @Composable
-private fun Sample(design: Design, corners: Corners, on: Boolean, onClick: () -> Unit) {
+private fun Sample(design: Design, corners: Corners, on: Boolean, width: Dp, onClick: () -> Unit) {
     val rounding = roundingOf(design, corners)
+    // Everything in it shrinks together.
+    val part = width / 172.dp
     val shapes = remember(rounding) { rounding.shapes() }
     val colors = MaterialTheme.colorScheme
     Column(
@@ -217,16 +229,16 @@ private fun Sample(design: Design, corners: Corners, on: Boolean, onClick: () ->
     ) {
         CompositionLocalProvider(LocalDesign provides design, LocalRounding provides rounding) {
             MaterialTheme(shapes = shapes) {
-                Box(Modifier.size(172.dp, 104.dp).clip(MaterialTheme.shapes.medium).border(if (on) 3.dp else 1.dp, if (on) colors.onSurface else colors.outlineVariant, MaterialTheme.shapes.medium)) {
+                Box(Modifier.size(width, 104.dp * part).clip(MaterialTheme.shapes.medium).border(if (on) 3.dp else 1.dp, if (on) colors.onSurface else colors.outlineVariant, MaterialTheme.shapes.medium)) {
                     Canvas(Modifier.matchParentSize()) {
                         drawRect(colors.background)
                         wave(size.height * 0.42f, 5.dp.toPx(), 1f, colors.primary.copy(alpha = 0.55f))
                     }
-                    Column(Modifier.matchParentSize().padding(14.dp).material(Part.PANEL).padding(12.dp), Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.fillMaxWidth().height(22.dp).material(Part.FIELD))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(54.dp, 22.dp).material(Part.STRONG))
-                            Box(Modifier.size(54.dp, 22.dp).material(Part.CONTROL))
+                    Column(Modifier.matchParentSize().padding(14.dp * part).material(Part.PANEL).padding(12.dp * part), Arrangement.spacedBy(8.dp * part)) {
+                        Box(Modifier.fillMaxWidth().height(22.dp * part).material(Part.FIELD))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp * part)) {
+                            Box(Modifier.size(54.dp * part, 22.dp * part).material(Part.STRONG))
+                            Box(Modifier.size(54.dp * part, 22.dp * part).material(Part.CONTROL))
                         }
                     }
                 }
@@ -238,7 +250,7 @@ private fun Sample(design: Design, corners: Corners, on: Boolean, onClick: () ->
 
 /** A small pool showing the theme's low, middle and high water. */
 @Composable
-private fun Swatch(water: Water, on: Boolean, dark: Boolean, onClick: () -> Unit) {
+private fun Swatch(water: Water, on: Boolean, dark: Boolean, width: Dp, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
     val looks = remember(water, dark) { listOf(100f, 50f, 0f).map { lookFor(water, it, dark) } }
     Column(
@@ -246,7 +258,7 @@ private fun Swatch(water: Water, on: Boolean, dark: Boolean, onClick: () -> Unit
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Canvas(
-            Modifier.size(112.dp, 72.dp).clip(shape)
+            Modifier.size(width, 72.dp).clip(shape)
                 .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, shape),
         ) {
             drawRect(looks.first().scheme.background)

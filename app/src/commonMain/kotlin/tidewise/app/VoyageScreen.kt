@@ -56,11 +56,11 @@ fun VoyageScreen(model: AppModel) = Column(verticalArrangement = Arrangement.spa
     val state = model.state
     val voyage = remember(state.sailed) { state.voyage() }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(voyage.next?.let { "On the way to ${it.label()}" } ?: "The open sea", style = MaterialTheme.typography.headlineMedium)
+        PageTitle(voyage.next?.let { "On the way to ${it.label()}" } ?: "The open sea")
         Text(voyage.line() + if (levelOf(state.energyOn(model.today)) == Level.LOW) " It's low tide, so a tailwind carries small tasks further." else "")
     }
     Chart(voyage)
-    Panel("What the otter found") {
+    Panel("What the otter found", Icon.SHELL) {
         if (voyage.found.isEmpty()) Text("Every island has something for the otter.")
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             voyage.found.forEach { Pill(it.gift.label().replaceFirstChar(Char::uppercaseChar), it.gift in state.wearing, { model.wear(it.gift) }) }
@@ -166,7 +166,7 @@ private fun DrawScope.ripples(color: Color) {
 }
 
 @Composable
-private fun Bottles(model: AppModel) = Panel("Message in a bottle") {
+private fun Bottles(model: AppModel) = Panel("Message in a bottle", Icon.BOTTLE) {
     val today = model.today
     var text by remember { mutableStateOf("") }
     var days by remember { mutableStateOf(30) }

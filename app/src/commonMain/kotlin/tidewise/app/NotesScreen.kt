@@ -1,5 +1,6 @@
 package tidewise.app
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -32,12 +33,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.Memo
@@ -47,10 +52,13 @@ import tidewise.core.newId
 import tidewise.core.pinMemo
 import tidewise.core.readTask
 import tidewise.core.removeMemo
+import kotlin.math.roundToInt
 
-/** The list of notes and the open one, side by side when there is room. */
+/** The list of notes and the open one, side by side when there is room. The open one reaches down to [bottom]. */
 @Composable
-fun NotesScreen(model: AppModel, now: () -> LocalDateTime) {
+fun NotesScreen(model: AppModel, now: () -> LocalDateTime, bottom: Dp, scroll: ScrollState) {
+    var top by remember { mutableStateOf(0) }
+    val high = with(LocalDensity.current) { (bottom - top.toDp()).coerceAtLeast(420.dp) }
     var search by rememberSaveable { mutableStateOf("") }
     val found = remember(model.state.memos, search) { model.state.memosWith(search) }
     val open = model.state.memos.firstOrNull { it.id == model.memo }
@@ -59,11 +67,11 @@ fun NotesScreen(model: AppModel, now: () -> LocalDateTime) {
         val both = maxWidth >= 800.dp
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (both || open == null) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Notes", style = MaterialTheme.typography.headlineMedium)
+                PageTitle("Notes")
                 Action("New note", { search = ""; model.startMemo(newId(), now()) }, weight = Weight.STRONG)
             }
             val list = @Composable { modifier: Modifier -> Memos(model, found, search, { search = it }, modifier) }
-            val page = @Composable { modifier: Modifier -> if (open != null) key(open.id) { Page(model, open, now, if (both) null else ({ model.openMemo(null) }), modifier) } }
+            val page = @Composable { modifier: Modifier -> if (open != null) key(open.id) { Page(model, open, now, if (both) null else ({ model.openMemo(null) }), high, { top = it + scroll.value }, modifier) } }
             if (!both) { if (open == null) list(Modifier) else page(Modifier) } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 list(Modifier.weight(1f))
                 if (open != null) page(Modifier.weight(2f))
@@ -103,7 +111,7 @@ private fun MemoRow(model: AppModel, memo: Memo, on: Boolean) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Page(model: AppModel, memo: Memo, now: () -> LocalDateTime, onBack: (() -> Unit)?, modifier: Modifier) {
+private fun Page(model: AppModel, memo: Memo, now: () -> LocalDateTime, onBack: (() -> Unit)?, high: Dp, onPlace: (top: Int) -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     var value by remember { mutableStateOf(TextFieldValue(memo.text, TextRange(memo.text.length))) }
     // Undo can change the words from outside.
@@ -127,7 +135,7 @@ private fun Page(model: AppModel, memo: Memo, now: () -> LocalDateTime, onBack: 
             modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Note" },
             decorationBox = { typing ->
                 Box(
-                    Modifier.fillMaxWidth().heightIn(min = 420.dp).material(Part.FIELD, shape)
+                    Modifier.fillMaxWidth().onGloballyPositioned { onPlace(it.positionInRoot().y.roundToInt()) }.heightIn(min = high).material(Part.FIELD, shape)
                         .then(if (focused) Modifier.border(2.dp, colors.primary, shape) else Modifier).padding(20.dp),
                 ) {
                     if (value.text.isEmpty()) Text("The first line is the title.", color = colors.onSurfaceVariant)
