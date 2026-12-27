@@ -140,9 +140,10 @@ private fun Chart(voyage: Voyage) = BoxWithConstraints(
             val at = voyage.found.size.let { i ->
                 val leg = route.legs.getOrNull(i)
                 if (leg == null || voyage.part == 0f && i > 0) route.stops[i - 1]
-                else PathMeasure().apply { setPath(leg, false) }.let { it.getPosition(it.length * (0.12f.takeIf { i == 0 && voyage.part < 0.12f } ?: voyage.part)) }
+                else PathMeasure().apply { setPath(leg, false) }.let { it.getPosition(it.length * voyage.part) }
             }
-            translate(at.x, at.y + 1.5f * dp * sin(turn * 2)) { rotate(3f * sin(turn), Offset.Zero) { crew(Pose.SAIL, stanceOf(Pose.SAIL, turn), 0.52f * dp, blink = turn in 1.2f..1.29f, gifts = gifts) } }
+            // The whole boat stays on the chart, also before it has set off.
+            translate(at.x.coerceIn(40 * dp, size.width - 40 * dp), at.y + 1.5f * dp * sin(turn * 2)) { rotate(3f * sin(turn), Offset.Zero) { crew(Pose.SAIL, stanceOf(Pose.SAIL, turn), 0.52f * dp, blink = turn in 1.2f..1.29f, gifts = gifts) } }
         }
     }
 }
