@@ -47,18 +47,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
+import tidewise.core.DayPart
 import tidewise.core.Effort
 import tidewise.core.Habit
 import tidewise.core.Half
 import tidewise.core.Level
 import tidewise.core.Mood
 import tidewise.core.RoutineStep
+import tidewise.core.Sign
 import tidewise.core.Sleep
 import tidewise.core.Step
 import tidewise.core.Tracker
@@ -89,28 +92,42 @@ private fun Small(text: String, modifier: Modifier = Modifier) = Text(text, modi
 fun HabitsPart(model: AppModel, day: LocalDate) {
     var editing by remember { mutableStateOf<Habit?>(null) }
     val habits = model.state.habits
-    DayPanel("Habits", { Action("Add a habit", { editing = Habit(newId(), "") }, small = true) }) {
+    DayPanel("Habits", DayPart.HABITS.icon, { Action("Add a habit", { editing = Habit(newId(), "") }, small = true) }) {
         val week = weekOf(day)
         val level = levelOf(model.state.energyOn(day))
         Examples("Something small that you like to do again and again. For example:", HABIT_EXAMPLES, habits.map { it.title }) { model.change { state -> state.saveHabit(it.copy(id = newId())) } }
-        if (habits.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.End) {
-            week.forEach { Text(it.weekday().take(2), Modifier.width(POOL + 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = if (it == day) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        habits.forEach { habit ->
-            key(habit.id) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable(null, touch(MaterialTheme.shapes.small), role = Role.Button, onClickLabel = "Change this habit") { editing = habit }.padding(vertical = 4.dp, horizontal = 6.dp)) {
-                        Text(habit.titleAt(level))
-                        val times = habit.timesIn(week)
-                        if (times > 0) Small(if (times == 1) "once this week" else "$times times this week")
+        if (habits.isNotEmpty()) BoxWithConstraints {
+            // With little room the pools go below the name.
+            val beside = maxWidth >= 400.dp * LocalDensity.current.fontScale
+            Column(verticalArrangement = Arrangement.spacedBy(if (beside) 12.dp else 8.dp)) {
+                Row(Modifier.fillMaxWidth(), if (beside) Arrangement.End else Arrangement.Start) {
+                    week.forEach { Text(it.weekday().take(2), Modifier.width(POOL + 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = if (it == day) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                habits.forEach { habit ->
+                    key(habit.id) {
+                        val pools = @Composable { Row { week.forEach { date -> Pool(habit, date, model) } } }
+                        if (beside) Row(verticalAlignment = Alignment.CenterVertically) { HabitName(habit, day, level, week, Modifier.weight(1f)) { editing = habit }; pools() }
+                        else Column { HabitName(habit, day, level, week, Modifier.fillMaxWidth()) { editing = habit }; pools() }
                     }
-                    week.forEach { date -> Pool(habit, date, model) }
                 }
             }
         }
     }
     editing?.let { habit ->
         HabitSheet(habit, model, isNew = habits.none { it.id == habit.id }) { editing = null }
+    }
+}
+
+@Composable
+private fun HabitName(habit: Habit, day: LocalDate, level: Level, week: List<LocalDate>, modifier: Modifier, onOpen: () -> Unit) = Row(
+    modifier.clickable(null, touch(MaterialTheme.shapes.small), role = Role.Button, onClickLabel = "Change this habit", onClick = onOpen).padding(vertical = 4.dp, horizontal = 6.dp),
+    Arrangement.spacedBy(9.dp), Alignment.CenterVertically,
+) {
+    habit.sign?.let { Glyph(it.icon, day in habit.done, ink = MaterialTheme.colorScheme.primary) }
+    Column {
+        Text(habit.titleAt(level))
+        val times = habit.timesIn(week)
+        if (times > 0) Small(if (times == 1) "once this week" else "$times times this week")
     }
 }
 
@@ -143,6 +160,7 @@ private fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: (
     var title by remember { mutableStateOf(habit.title) }
     var small by remember { mutableStateOf(habit.small) }
     var days by remember { mutableStateOf(habit.days) }
+    var sign by remember { mutableStateOf(habit.sign) }
     var at by remember { mutableStateOf(habit.remindAt?.label().orEmpty()) }
     val time = readTime(at, model.today)
     val ready = title.isNotBlank() && (at.isBlank() || time != null)
@@ -156,8 +174,10 @@ private fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: (
         (1..7).forEach { n -> Pill(DAY_NAMES[n - 1].take(3), n in days, { (if (n in days) days - n else days + n).let { if (it.isNotEmpty()) days = it } }) }
     }
     Field(at, { at = it }, Modifier.widthIn(max = 260.dp), name = "Remind me at", hint = "8 pm", wrong = at.isNotBlank() && time == null, help = if (at.isNotBlank() && time == null) "Try 8pm or 20:00" else "Leave it empty for no reminder.")
+    Small("Icon")
+    SignChoice(sign) { sign = it }
     SheetButtons(ready, if (isNew) null else ({ model.changeWithUndo("\"${habit.title}\" was deleted.") { it.removeHabit(habit.id) }; onClose() }), onClose) {
-        model.change { it.saveHabit(habit.copy(title = title.trim(), small = small.trim(), days = days, remindAt = time)) }
+        model.change { it.saveHabit(habit.copy(title = title.trim(), small = small.trim(), days = days, remindAt = time, sign = sign)) }
         onClose()
     }
 }
@@ -175,7 +195,7 @@ fun SelfCarePart(model: AppModel, day: LocalDate) {
     var changing by rememberSaveable { mutableStateOf(false) }
     var all by remember(day) { mutableStateOf(false) }
     val level = levelOf(model.state.energyOn(day))
-    DayPanel("Self-care", { Action(if (changing) "Done" else "Change", { changing = !changing }, small = true) }) {
+    DayPanel("Self-care", DayPart.SELF_CARE.icon, { Action(if (changing) "Done" else "Change", { changing = !changing }, small = true) }) {
         Half.entries.forEach { half ->
             val every = model.state.routine.filter { it.half == half }
             val shown = if (changing || all) every else model.state.routineFor(half, level)
@@ -223,7 +243,7 @@ fun FitnessPart(model: AppModel, day: LocalDate) {
     var adding by rememberSaveable { mutableStateOf(false) }
     val state = model.state
     val week = weekOf(day)
-    DayPanel("Fitness", { Action(if (adding) "Close" else "Add a workout", { adding = !adding }, small = true) }) {
+    DayPanel("Fitness", DayPart.FITNESS.icon, { Action(if (adding) "Close" else "Add a workout", { adding = !adding }, small = true) }) {
         if (adding) {
             var name by remember { mutableStateOf("Walk") }
             var minutes by remember { mutableStateOf(30) }
@@ -247,7 +267,8 @@ fun FitnessPart(model: AppModel, day: LocalDate) {
                 key(workout.id) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Tick(workout.done, workout.title, enabled = workout.date <= model.today) { model.tickWorkout(workout) }
-                        Column(Modifier.weight(1f)) {
+                        Glyph(sportIcon(workout.title), workout.done, ink = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f).padding(vertical = 3.dp)) {
                             Text(workout.title)
                             Small("${if (workout.date == model.today) "Today" else workout.date.weekday()}, ${minutesLabel(workout.minutes)}, ${workout.effort.label()}")
                         }
@@ -295,15 +316,15 @@ fun TrackersPart(model: AppModel, day: LocalDate) {
     val state = model.state
     val care = state.careOn(day)
     val open = day <= model.today
-    DayPanel("Trackers", { Action("Add a tracker", { editing = Tracker(newId(), "", TrackerKind.COUNT) }, small = true) }) {
-        Line("Water") { Stepper("Water", care.cups, if (care.cups == 1) "1 cup" else "${care.cups} cups", 1, open) { model.careOn(day) { old -> old.copy(cups = it) } } }
-        Line("Sleep") { Segments(listOf(Sleep.BAD to "Bad", Sleep.OKAY to "Okay", Sleep.GOOD to "Good"), care.sleep, { new -> if (open) model.sleptOn(day, new.takeIf { it != care.sleep }) }, small = true) }
-        Line("Mood") { Segments(listOf(Mood.DOWN to "Down", Mood.EVEN to "Even", Mood.BRIGHT to "Bright"), care.mood, { new -> if (open) model.careOn(day) { old -> old.copy(mood = new.takeIf { it != old.mood }) } }, small = true) }
+    DayPanel("Trackers", DayPart.TRACKERS.icon, { Action("Add a tracker", { editing = Tracker(newId(), "", TrackerKind.COUNT) }, small = true) }) {
+        Line("Water", Icon.DROP, care.cups > 0) { Stepper("Water", care.cups, if (care.cups == 1) "1 cup" else "${care.cups} cups", 1, open) { model.careOn(day) { old -> old.copy(cups = it) } } }
+        Line("Sleep", Icon.MOON, care.sleep != null) { Segments(listOf(Sleep.BAD to "Bad", Sleep.OKAY to "Okay", Sleep.GOOD to "Good"), care.sleep, { new -> if (open) model.sleptOn(day, new.takeIf { it != care.sleep }) }, small = true) }
+        Line("Mood", Icon.SMILE, care.mood != null) { Segments(listOf(Mood.DOWN to "Down", Mood.EVEN to "Even", Mood.BRIGHT to "Bright"), care.mood, { new -> if (open) model.careOn(day) { old -> old.copy(mood = new.takeIf { it != old.mood }) } }, small = true) }
         state.trackers.forEach { tracker ->
             key(tracker.id) {
                 val value = tracker.on(day)
                 fun set(to: Int) = model.track(tracker, day, to)
-                Line(tracker.title, { editing = tracker }) {
+                Line(tracker.title, tracker.sign?.icon, value > 0, { editing = tracker }) {
                     when (tracker.kind) {
                         TrackerKind.COUNT -> Stepper(tracker.title, value, "$value", 1, open, ::set)
                         TrackerKind.MINUTES -> Stepper(tracker.title, value, if (value == 0) "0 min" else minutesLabel(value), 10, open, ::set)
@@ -320,9 +341,12 @@ fun TrackersPart(model: AppModel, day: LocalDate) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Line(name: String, onOpen: (() -> Unit)? = null, content: @Composable () -> Unit) =
+private fun Line(name: String, icon: Icon?, full: Boolean, onOpen: (() -> Unit)? = null, content: @Composable () -> Unit) =
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        Text(name, if (onOpen == null) Modifier.padding(6.dp) else Modifier.clickable(null, touch(MaterialTheme.shapes.small), role = Role.Button, onClickLabel = "Change this tracker", onClick = onOpen).padding(6.dp))
+        Row(if (onOpen == null) Modifier.padding(6.dp) else Modifier.clickable(null, touch(MaterialTheme.shapes.small), role = Role.Button, onClickLabel = "Change this tracker", onClick = onOpen).padding(6.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+            if (icon != null) Glyph(icon, full, ink = MaterialTheme.colorScheme.primary)
+            Text(name)
+        }
         content()
     }
 
@@ -361,6 +385,7 @@ private fun Drops(name: String, value: Int, enabled: Boolean, onChange: (Int) ->
 private fun TrackerSheet(tracker: Tracker, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
     var title by remember { mutableStateOf(tracker.title) }
     var kind by remember { mutableStateOf(tracker.kind) }
+    var sign by remember { mutableStateOf(tracker.sign) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     Text(if (isNew) "New tracker" else "Change this tracker", style = MaterialTheme.typography.headlineMedium)
@@ -368,15 +393,17 @@ private fun TrackerSheet(tracker: Tracker, model: AppModel, isNew: Boolean, onCl
     if (isNew) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(TrackerKind.COUNT to "A number", TrackerKind.YES to "Yes or no", TrackerKind.SCALE to "One to five", TrackerKind.MINUTES to "Minutes").forEach { (value, name) -> Pill(name, kind == value, { kind = value }) }
     }
+    Small("Icon")
+    SignChoice(sign) { sign = it }
     SheetButtons(title.isNotBlank(), if (isNew) null else ({ model.changeWithUndo("\"${tracker.title}\" was deleted.") { state -> state.removeTracker(tracker.id) }; onClose() }), onClose) {
-        model.change { it.saveTracker(tracker.copy(title = title.trim(), kind = kind)) }
+        model.change { it.saveTracker(tracker.copy(title = title.trim(), kind = kind, sign = sign)) }
         onClose()
     }
 }
 
 private val HABIT_EXAMPLES = listOf(
-    Habit("", "Read a chapter", small = "One page"), Habit("", "Step outside", small = "Open a window"),
-    Habit("", "Tidy one corner", small = "Put one thing away"), Habit("", "Practise music", small = "One song"),
+    Habit("", "Read a chapter", small = "One page", sign = Sign.BOOK), Habit("", "Step outside", small = "Open a window", sign = Sign.LEAF),
+    Habit("", "Tidy one corner", small = "Put one thing away", sign = Sign.HOUSE), Habit("", "Practise music", small = "One song", sign = Sign.MUSIC),
 ).map { it.title to it }
 
 private val ROUTINE_EXAMPLES = mapOf(
@@ -385,5 +412,5 @@ private val ROUTINE_EXAMPLES = mapOf(
 ).mapValues { (_, steps) -> steps.map { it.title to it } }
 
 private val TRACKER_EXAMPLES = listOf(
-    Tracker("", "Coffee", TrackerKind.COUNT), Tracker("", "Vitamins", TrackerKind.YES), Tracker("", "Stress", TrackerKind.SCALE), Tracker("", "Practice", TrackerKind.MINUTES),
+    Tracker("", "Coffee", TrackerKind.COUNT, sign = Sign.CUP), Tracker("", "Vitamins", TrackerKind.YES, sign = Sign.PILL), Tracker("", "Stress", TrackerKind.SCALE, sign = Sign.HEART), Tracker("", "Practice", TrackerKind.MINUTES, sign = Sign.MUSIC),
 ).map { it.title to it }

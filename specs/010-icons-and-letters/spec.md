@@ -12,8 +12,8 @@ Every icon is a small vessel with a round outline. Water stands half high in it,
 
 | Situation | Result |
 |---|---|
-| A wide window | Every tab has its icon and its name |
-| A narrow window (under 720), or large letters that leave no room | Only the chosen tab shows its name. The others keep it for screen readers |
+| Every name fits on one line | Every tab has its icon and its name |
+| A narrow window, or large letters that leave no room for that | Only the chosen tab shows its name. The others keep it for screen readers |
 | 420 wide, all seven screens on | All tabs fit on one line |
 | A habit is done today | Its icon is full |
 | Reduce motion | The water is at its new height at once |

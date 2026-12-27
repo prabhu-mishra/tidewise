@@ -23,6 +23,7 @@ import tidewise.core.add
 import tidewise.core.bringMissed
 import tidewise.core.careOn
 import tidewise.core.changeCare
+import tidewise.core.clearEmptyMemos
 import tidewise.core.dueReminders
 import tidewise.core.find
 import tidewise.core.finish
@@ -51,6 +52,7 @@ import tidewise.core.unfinish
 import tidewise.core.update
 import tidewise.core.voyage
 import tidewise.core.wear
+import tidewise.core.writeMemo
 
 /** A short note at the bottom of the window. [before] is set when it can be undone. */
 data class Note(val text: String, val before: PlannerState? = null)
@@ -58,9 +60,17 @@ data class Note(val text: String, val before: PlannerState? = null)
 class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) {
     var today by mutableStateOf(today)
         private set
-    var state by mutableStateOf(initial.startDay(today))
-        private set
+    private var current by mutableStateOf(initial.startDay(today))
     var note by mutableStateOf(notice?.let { Note(it) })
+
+    /** Undo goes back to an earlier state, so it is only offered until something else changes. Otherwise that would be lost. */
+    var state: PlannerState
+        get() = current
+        private set(new) {
+            if (new == current) return
+            current = new
+            if (note?.before != null) note = null
+        }
 
     /** Counts that go up when something worth showing happens. */
     var finished by mutableStateOf(0)
@@ -92,6 +102,17 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
 
     /** The day My day shows. */
     var day by mutableStateOf(today)
+
+    /** The day chosen in the month. */
+    var calendarDay by mutableStateOf(today)
+
+    /** The open note. */
+    var memo by mutableStateOf<String?>(null)
+        private set
+
+    fun openMemo(id: String?) { memo = id; state = state.clearEmptyMemos(id) }
+    fun startMemo(id: String, now: LocalDateTime) { openMemo(id); state = state.writeMemo(id, "", now) }
+    fun writeMemo(id: String, text: String, now: LocalDateTime) { state = state.writeMemo(id, text, now) }
 
     /** A small change that needs no word about it. */
     fun change(edit: (PlannerState) -> PlannerState) { state = edit(state) }
@@ -182,6 +203,7 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
     fun dayIs(date: LocalDate) {
         if (date == today) return
         if (day == today) day = date
+        if (calendarDay == today) calendarDay = date
         today = date
         tideOffer = null
         state = state.startDay(date)

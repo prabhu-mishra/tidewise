@@ -2,13 +2,16 @@ package tidewise.app
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -25,14 +28,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.toSize
 import tidewise.core.Design
 
 enum class Weight { STRONG, PLAIN, QUIET }
@@ -73,40 +77,46 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
 }
 
 /** Far outside, because a bounce can go a little below zero. */
-private const val NOWHERE = -10_000f
+private val NOWHERE = Rect(-10_000f, 0f, -10_000f, 0f)
+
+val ICON_GAP = 6.dp
 
 /** A choice of exactly one. The highlight slides to it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, small: Boolean = false, side: Dp = if (small) 11.dp else 16.dp) {
+fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, small: Boolean = false, side: Dp = if (small) 11.dp else 16.dp, icon: ((T) -> Icon)? = null, onlyIcon: (T) -> Boolean = { false }) {
     val colors = MaterialTheme.colorScheme
     val still = LocalStill.current
     // As much rounder as it is smaller, so both edges run beside each other.
     val round = (LocalRounding.current.control - 4.dp).coerceAtLeast(4.dp)
     val shape = remember(round) { RoundedCornerShape(round) }
-    val spots = remember { mutableStateMapOf<T, Pair<Float, Float>>() }
-    val left = remember { Animatable(NOWHERE) }
-    val width = remember { Animatable(0f) }
+    val spots = remember { mutableStateMapOf<T, Rect>() }
+    val mark = remember { Animatable(NOWHERE, Rect.VectorConverter) }
     val spot = spots[selected]
     LaunchedEffect(spot) {
-        val (x, w) = spot ?: return@LaunchedEffect left.snapTo(NOWHERE)
-        if (left.value == NOWHERE || still) { left.snapTo(x); width.snapTo(w) } else {
-            launch { left.animateTo(x, spring(0.72f, 420f)) }
-            launch { width.animateTo(w, spring(0.8f, 420f)) }
-        }
+        if (spot == null || mark.value == NOWHERE || still) mark.snapTo(spot ?: NOWHERE) else mark.animateTo(spot, spring(0.75f, 420f))
     }
-    Row(
-        modifier.material(Part.TRACK).padding(if (small) 3.dp else 4.dp)
-            .drawBehind { if (left.value != NOWHERE) drawRoundRect(colors.primary, Offset(left.value, 0f), Size(width.value, size.height), CornerRadius(round.toPx())) }
+    // Choices that do not fit go to the next line.
+    FlowRow(
+        // Not rounder than one line needs, or the corners would cut into the words of several.
+        modifier.material(Part.TRACK, RoundedCornerShape(minOf(LocalRounding.current.control, 24.dp))).padding(if (small) 3.dp else 4.dp)
+            .drawBehind { mark.value.let { if (it != NOWHERE) drawRoundRect(colors.primary, it.topLeft, it.size, CornerRadius(round.toPx())) } }
             .selectableGroup(),
     ) {
         options.forEach { (value, name) ->
             val ink by animateColorAsState(if (value == selected) colors.onPrimary else colors.onSurface)
             Box(
-                Modifier.onPlaced { spots[value] = it.positionInParent().x to it.size.width.toFloat() }
+                Modifier.onPlaced { spots[value] = Rect(it.positionInParent(), it.size.toSize()) }
                     .selectable(value == selected, null, touch(shape, if (value == selected) colors.onPrimary else colors.primary), role = role) { onSelect(value) }
                     .defaultMinSize(minHeight = if (small) 26.dp else 32.dp).padding(horizontal = side, vertical = if (small) 3.dp else 6.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(name, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(ICON_GAP), verticalAlignment = Alignment.CenterVertically) {
+                    val bare = icon != null && onlyIcon(value)
+                    if (icon != null) Glyph(icon(value), value == selected, if (bare) Modifier.semantics { contentDescription = name } else Modifier, ink = ink)
+                    if (!bare) Text(name, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }

@@ -88,6 +88,7 @@ class AppTest : AppTesting() {
         assertEquals("Call Alex" to today.plusDays(5), changed.title to changed.date)
         assertTrue(changed.fixed)
 
+        onNodeWithText("Calendar").performClick()
         onNodeWithText("Week").performClick()
         onNodeWithText("Call Alex").performScrollTo().performClick()
         onNodeWithText("Delete").performScrollTo().performClick()
@@ -98,6 +99,8 @@ class AppTest : AppTesting() {
 
     @Test
     fun everyScreenOpens() = start("call sam") {
+        onNodeWithText("Calendar").performClick()
+        onNodeWithText("December 2026").assertExists()
         onNodeWithText("Week").performClick()
         onNodeWithText("The next seven days").assertExists()
         onNodeWithText("Logbook").performClick()

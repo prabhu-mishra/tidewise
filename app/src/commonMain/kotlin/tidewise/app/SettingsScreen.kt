@@ -34,14 +34,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.Ambience
 import tidewise.core.Care
 import tidewise.core.Corners
 import tidewise.core.DayPart
 import tidewise.core.Design
+import tidewise.core.Letters
 import tidewise.core.Place
 import tidewise.core.REMIND_CHOICES
+import tidewise.core.TextSize
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
 
@@ -72,7 +75,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
         val left = @Composable {
-            Panel("Look") {
+            Panel("Look", Icon.DROP) {
                 FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Water.entries.forEach { water -> Swatch(water, settings.water == water, dark) { model.settings { it.copy(water = water) } } }
                 }
@@ -91,12 +94,22 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                 Option("Sky follows the clock", "Sunrise, day, sunset and stars on Today. Off keeps it at midday.", settings.skyFollowsClock) { on -> model.settings { it.copy(skyFollowsClock = on) } }
                 Option("Reduce motion", if (model.desktopStill) "On, because your desktop asks for it." else "Stops the water, the rings and the gliding cards.", model.still, enabled = !model.desktopStill) { on -> model.settings { it.copy(reducedMotion = on) } }
             }
-            Panel("How much fits in a day") {
+            Panel("Letters", Icon.LETTERS) {
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Letters.entries.forEach { letters -> LetterSample(letters, settings.letters == letters) { model.settings { it.copy(letters = letters) } } }
+                }
+                Text("Size")
+                Segments(
+                    listOf(TextSize.SMALL to "Small", TextSize.NORMAL to "Normal", TextSize.LARGE to "Large", TextSize.HUGE to "Extra large"),
+                    settings.textSize, { choice -> model.settings { it.copy(textSize = choice) } },
+                )
+            }
+            Panel("How much fits in a day", Icon.CUP) {
                 Budget("Mid tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
                 Budget("Low tide", settings.lowBudget) { value -> model.settings { it.copy(lowBudget = value) } }
                 Text("Appointments always stay, even when they go over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Panel("Reminders") {
+            Panel("Reminders", Icon.BELL) {
                 if (computer.canRemind) {
                     Option("Remind me before timed tasks", "Closing the window keeps Tidewise in the tray, so it can still remind you.", settings.reminders) { on ->
                         model.settings { it.copy(reminders = on) }
@@ -110,17 +123,17 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                     Option("Start at login", "Tidewise waits in the tray.", on, onChange = computer::startAtLogin)
                 }
             }
-            Panel("Your data") {
+            Panel("Your data", Icon.BOX) {
                 Text("Everything stays on this computer, in ${computer.place}.", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Action("Save a backup", computer::export)
                     Action("Open a backup", computer::import)
                 }
-                Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+6 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+7 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         val right = @Composable {
-            Panel("On Today") {
+            Panel("On Today", Icon.TODAY) {
                 listOf(
                     Triple(Care.WATER, "Water", "Count cups. The otter drinks with you."), Triple(Care.SLEEP, "Sleep", "Offers a tide that suits the night you had."),
                     Triple(Care.MOOD, "Mood", "Shown next to your energy in Logbook."), Triple(Care.MOVEMENT, "Movement", "Minutes walked, stretched or trained."),
@@ -132,7 +145,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                     if (on) computer.drop()
                 }
             }
-            Panel("Parts of My day") {
+            Panel("Parts of My day", Icon.MY_DAY) {
                 listOf(
                     Triple(DayPart.WEEK, "Week", "Choose a day, to look back or plan ahead."), Triple(DayPart.HABITS, "Habits", "Again and again, and smaller on low days."),
                     Triple(DayPart.SELF_CARE, "Self-care", "A morning and an evening routine."), Triple(DayPart.FITNESS, "Fitness", "Workouts and movement, week by week."),
@@ -143,9 +156,10 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                 }
                 Text("Turning a part off keeps everything in it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Panel("Screens") {
+            Panel("Screens", Icon.WINDOW) {
                 listOf(
-                    Triple(Place.MY_DAY, "My day", "Habits, routines, fitness and trackers."), Triple(Place.WEEK, "Week", "Seven days side by side."),
+                    Triple(Place.MY_DAY, "My day", "Habits, routines, fitness and trackers."), Triple(Place.WEEK, "Calendar", "A week or a month at a glance."),
+                    Triple(Place.NOTES, "Notes", "Words that are not a task."),
                     Triple(Place.VOYAGE, "Voyage", "The islands, and letters to yourself."), Triple(Place.LOGBOOK, "Logbook", "Your tides over weeks and months."),
                 ).forEach { (place, name, help) ->
                     Option(name, help, place in settings.places) { on -> model.settings { it.copy(places = if (on) it.places + place else it.places - place) } }
@@ -157,6 +171,23 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             if (maxWidth < 1160.dp) Column(Modifier.widthIn(max = 760.dp), gap) { left(); right() }
             else Row(horizontalArrangement = gap) { Column(Modifier.weight(1.5f), gap) { left() }; Column(Modifier.weight(1f), gap) { right() } }
         }
+    }
+}
+
+/** The name of the letters, written in them. */
+@Composable
+private fun LetterSample(letters: Letters, on: Boolean, onClick: () -> Unit) {
+    val fonts = remember(letters) { fontsOf(letters) }
+    val colors = MaterialTheme.colorScheme
+    val ink = if (on) colors.onPrimary else colors.onSurface
+    Column(
+        Modifier.selectable(on, null, touch(MaterialTheme.shapes.medium, if (on) colors.onPrimary else colors.primary), role = Role.RadioButton, onClick = onClick)
+            .material(if (on) Part.STRONG else Part.CARD, MaterialTheme.shapes.medium).padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val title = MaterialTheme.typography.titleLarge
+        Text("Aa", color = ink, style = title.copy(fontFamily = fonts.title, fontSize = 25.sp * fonts.scale))
+        Text(letters.label(), color = ink, fontFamily = fonts.text, fontSize = 15.5.sp * fonts.scale, maxLines = 1, softWrap = false)
     }
 }
 
@@ -214,7 +245,7 @@ private fun Swatch(water: Water, on: Boolean, dark: Boolean, onClick: () -> Unit
 @Composable
 private fun Option(name: String, help: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().toggleable(on, null, touch(MaterialTheme.shapes.small), enabled, role = Role.Switch, onValueChange = onChange).padding(8.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
         Text(name)

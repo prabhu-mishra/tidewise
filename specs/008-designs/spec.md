@@ -11,6 +11,8 @@ Everything that can be pressed or typed in has the same corners: buttons, tabs, 
 | Round | 16 | 16 | 26 |
 | Fully round | Half their height | 24 | 32 |
 
+Choices that do not fit on one line go on to the next, so all of them can be reached in a narrow window.
+
 A box for many lines has the corners of a card. The name of a box stands above it.
 
 ## Designs

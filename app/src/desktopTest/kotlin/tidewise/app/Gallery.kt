@@ -2,6 +2,7 @@ package tidewise.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -9,9 +10,13 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeCanvas
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.FrameRecomposer
 import androidx.compose.ui.scene.CanvasLayersComposeScene
@@ -32,12 +37,16 @@ import tidewise.core.Effort
 import tidewise.core.Gift
 import tidewise.core.Habit
 import tidewise.core.Half
+import tidewise.core.Letters
 import tidewise.core.Mood
 import tidewise.core.PlannerState
 import tidewise.core.RoutineStep
 import tidewise.core.Settings
+import tidewise.core.Sign
 import tidewise.core.Sleep
+import tidewise.core.Span
 import tidewise.core.Step
+import tidewise.core.TextSize
 import tidewise.core.ThemeChoice
 import tidewise.core.Tracker
 import tidewise.core.TrackerKind
@@ -46,6 +55,7 @@ import tidewise.core.Workout
 import tidewise.core.add
 import tidewise.core.changeCare
 import tidewise.core.openBottle
+import tidewise.core.pinMemo
 import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.setEnergy
@@ -90,8 +100,8 @@ class Gallery {
         return AppModel(lines.foldIndexed(start) { i, state, line -> state.add(readTask(line, today, "t$i")!!) }, today)
     }
 
-    private fun draw(name: String, model: AppModel, width: Int = 1240, height: Int = 900, steps: (ImageComposeScene, (String) -> Unit) -> Unit = { _, _ -> }) =
-        draw(name, model, width, height, { App(it, computer) }, steps)
+    private fun draw(name: String, model: AppModel, width: Int = 1240, height: Int = 900, screen: Screen = Screen.TODAY, steps: (ImageComposeScene, (String) -> Unit) -> Unit = { _, _ -> }) =
+        draw(name, model, width, height, { App(it, computer, screen) }, steps)
 
     private fun draw(name: String, model: AppModel, width: Int, height: Int, content: @Composable (AppModel) -> Unit, steps: (ImageComposeScene, (String) -> Unit) -> Unit = { _, _ -> }) {
         ImageComposeScene(width, height, Density(1f)) { content(model) }.use { scene ->
@@ -157,10 +167,78 @@ class Gallery {
                 val look = Settings(theme = if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT, design = design)
                 val name = "${design.name.lowercase()}-${if (dark) "dark" else "light"}"
                 draw("design-$name", model(55, look), 1240, 900) { scene, _ -> scene.sendPointerEvent(PointerEventType.Move, Offset(420f, 560f)); clock(100) }
-                draw("design-week-$name", model(55, look), 1240, 900) { scene, _ -> scene.click(1240f - 318f, 40f); clock(900) }
-                draw("design-settings-$name", model(55, look), 1240, 1100) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
+                draw("design-week-$name", model(55, look), 1240, 900, Screen.CALENDAR)
+                draw("design-settings-$name", model(55, look), 1240, 1100, Screen.SETTINGS)
                 draw("design-editor-$name", model(55, look), 1000, 900) { scene, _ -> scene.click(260f, 592f); clock(900) }
             }
+        }
+    }
+
+    /** All icons, low and full, in the size of the tabs and larger. */
+    @Test
+    fun icons() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            ImageComposeScene(1200, 560, Density(1f)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawRect(Color.White)
+                    Icon.entries.forEachIndexed { i, icon ->
+                        val x = 20f + 118f * (i % 10); val y = 14f + 136f * (i / 10)
+                        for ((n, level) in listOf(0.46f, 1f).withIndex()) {
+                            translate(x + 54f * n, y) { withTransform({ scale(2f, 2f, Offset.Zero) }) { inset(0f, 0f, size.width - 24f, size.height - 24f) { glyph(icon, level, Color(0xFF07665E)) } } }
+                            translate(x + 54f * n, y + 62f) { inset(0f, 0f, size.width - 20f, size.height - 20f) { glyph(icon, level, Color(0xFF07665E)) } }
+                        }
+                    }
+                }
+            }.use { it.render(0).encodeToData(EncodedImageFormat.PNG)!!.bytes.let(folder!!.resolve("icons.png")::writeBytes) }
+        }
+    }
+
+    private fun notes(model: AppModel) = model.also { m ->
+        val texts = listOf("Trip to the hills\n\npack a torch and warm socks\n- book the bus fri\n- ask Ravi for the tent\n\nThe small path starts behind the temple.", "Gift ideas\nAnna: a scarf\nDad: a better lamp", "Wifi at the library\nask at the desk", "Words I like\nlull, brine, hush", "Recipe: lemon rice\nrice, lemon, peanuts, curry leaves")
+        texts.forEachIndexed { i, text -> m.writeMemo("n$i", text, LocalDateTime(2026, 12, 27 - 3 * i, 10, 0)) }
+        m.change { it.pinMemo("n1") }
+        m.openMemo("n0")
+    }
+
+    /** The month, the week and the notes. */
+    @Test
+    fun calendarAndNotes() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            for (design in Design.entries) for (dark in listOf(true, false)) {
+                val look = Settings(theme = if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT, design = design)
+                val name = "${design.name.lowercase()}-${if (dark) "dark" else "light"}"
+                draw("month-$name", model(55, look), 1240, 940, Screen.CALENDAR)
+                draw("notes-$name", notes(model(55, look)), 1240, 760, Screen.NOTES)
+            }
+            val look = Settings(theme = ThemeChoice.LIGHT)
+            draw("month-narrow", model(55, look), 420, 1100, Screen.CALENDAR)
+            draw("month-wide", model(80, look), 1900, 1000, Screen.CALENDAR)
+            draw("week", model(80, look.copy(span = Span.WEEK)), 1240, 800, Screen.CALENDAR)
+            draw("notes-narrow", notes(model(55, look)), 420, 900, Screen.NOTES)
+            draw("notes-list", notes(model(55, look)).apply { openMemo(null) }, 420, 900, Screen.NOTES)
+        }
+    }
+
+    /** Every choice of letters, and the largest and smallest text. */
+    @Test
+    fun letters() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            for (letters in Letters.entries) for (size in listOf(TextSize.NORMAL, TextSize.HUGE)) {
+                val look = Settings(theme = ThemeChoice.LIGHT, letters = letters, textSize = size)
+                val name = "${letters.name.lowercase()}-${size.name.lowercase()}"
+                draw("letters-today-$name", full(55, look), 1240, 1000)
+                draw("letters-myday-$name", full(55, look), 1240, 1500, Screen.MY_DAY)
+                draw("letters-month-$name", full(55, look), 1240, 1200, Screen.CALENDAR)
+                draw("letters-settings-$name", full(55, look), 1240, 1500, Screen.SETTINGS)
+                draw("letters-narrow-$name", full(55, look), 420, 1300)
+                draw("letters-myday-narrow-$name", full(55, look), 420, 2600, Screen.MY_DAY)
+                draw("letters-month-narrow-$name", full(55, look), 420, 1000, Screen.CALENDAR)
+                draw("letters-settings-narrow-$name", full(55, look), 420, 2400, Screen.SETTINGS)
+            }
+            draw("letters-small", full(55, Settings(theme = ThemeChoice.LIGHT, textSize = TextSize.SMALL)), 1240, 900)
         }
     }
 
@@ -168,10 +246,10 @@ class Gallery {
         val days = (0..40).map { today.plusDays(-it) }
         m.change { state ->
             state.copy(
-                habits = listOf(Habit("h1", "Read a chapter", small = "One page", done = days.filterIndexed { n, _ -> n % 3 != 1 }.toSet()), Habit("h2", "Step outside", setOf(1, 3, 5, 7), done = setOf(today)), Habit("h3", "Practise music", setOf(6, 7))),
+                habits = listOf(Habit("h1", "Read a chapter", small = "One page", done = days.filterIndexed { n, _ -> n % 3 != 1 }.toSet(), sign = Sign.BOOK), Habit("h2", "Step outside", setOf(1, 3, 5, 7), done = setOf(today), sign = Sign.LEAF), Habit("h3", "Practise music", setOf(6, 7), sign = Sign.MUSIC)),
                 routine = listOf(RoutineStep("r1", "Wash my face", Half.MORNING, true, setOf(today)), RoutineStep("r2", "Eat something", Half.MORNING, true), RoutineStep("r3", "Open the curtains", Half.MORNING), RoutineStep("r4", "Brush my teeth", Half.EVENING, true), RoutineStep("r5", "Dim the lights", Half.EVENING)),
                 workouts = days.filterIndexed { n, _ -> n % 3 == 0 }.mapIndexed { n, day -> Workout("w$n", listOf("Walk", "Strength", "Swim")[n % 3], day, listOf(20, 45, 30)[n % 3], Effort.entries[n % 3], n > 0) },
-                trackers = listOf(Tracker("c", "Coffee", TrackerKind.COUNT, mapOf(today to 2)), Tracker("v", "Vitamins", TrackerKind.YES, mapOf(today to 1)), Tracker("s", "Stress", TrackerKind.SCALE, mapOf(today to 3)), Tracker("p", "Practice", TrackerKind.MINUTES)),
+                trackers = listOf(Tracker("c", "Coffee", TrackerKind.COUNT, mapOf(today to 2), Sign.CUP), Tracker("v", "Vitamins", TrackerKind.YES, mapOf(today to 1), Sign.PILL), Tracker("s", "Stress", TrackerKind.SCALE, mapOf(today to 3), Sign.HEART), Tracker("p", "Practice", TrackerKind.MINUTES, sign = Sign.MUSIC)),
             )
         }
         m.day = today
@@ -182,21 +260,19 @@ class Gallery {
     fun myDay() {
         assumeTrue(folder != null)
         onWindowThread {
-            fun ImageComposeScene.open(width: Int) { click(width - 389f, 40f); clock(900) }
             for (design in Design.entries) for (light in listOf(true, false)) {
                 val look = Settings(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK, design = design)
-                draw("myday-${design.name.lowercase()}-$light", full(if (light) 80 else 15, look), 1240, 1400) { scene, _ -> scene.open(1240) }
+                draw("myday-${design.name.lowercase()}-$light", full(if (light) 80 else 15, look), 1240, 1400, Screen.MY_DAY)
             }
             val look = Settings(theme = ThemeChoice.LIGHT)
-            draw("myday-empty", AppModel(PlannerState(lastDay = today, settings = look), today), 1240, 1000) { scene, _ -> scene.open(1240) }
-            draw("myday-wide", full(60, look), 1900, 1000) { scene, _ -> scene.open(1688) }
-            draw("myday-narrow", full(60, look), 440, 2400) { scene, _ -> scene.click(108f, 79f); clock(900) }
-            for (design in listOf(Design.GLASS, Design.CLAY)) draw("myday-forms-${design.name.lowercase()}", full(15, look.copy(design = design)), 1240, 1000) { scene, save ->
-                scene.open(1240)
+            draw("myday-empty", AppModel(PlannerState(lastDay = today, settings = look), today), 1240, 1000, Screen.MY_DAY)
+            draw("myday-wide", full(60, look), 1900, 1000, Screen.MY_DAY)
+            draw("myday-narrow", full(60, look), 440, 2400, Screen.MY_DAY)
+            for (design in listOf(Design.GLASS, Design.CLAY)) draw("myday-forms-${design.name.lowercase()}", full(15, look.copy(design = design)), 1240, 1000, Screen.MY_DAY) { scene, save ->
                 scene.click(1155f, 258f); scene.click(540f, 529f); clock(900); save("myday-open-${design.name.lowercase()}")
                 scene.click(100f, 327f); clock(900)
             }
-            draw("myday-settings", full(60, look), 1240, 2300) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
+            draw("myday-settings", full(60, look), 1240, 2300, Screen.SETTINGS)
             draw("today-line", full(60, look), 1240, 900)
         }
     }
@@ -217,13 +293,9 @@ class Gallery {
         assumeTrue(folder != null)
         onWindowThread {
             val dark = Settings(theme = ThemeChoice.DARK)
-            for ((n, screen) in listOf("week", "voyage", "patterns", "settings").withIndex()) for (light in listOf(false, true)) {
-                draw("$screen-${if (light) "light" else "dark"}", model(60, dark.copy(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK))) { scene, _ ->
-                    scene.click(1240f - listOf(318f, 244f, 162f, 78f)[n], 40f)
-                    clock(900)
-                }
-            }
-            draw("settings-more", model(60, dark), 1240, 1560) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
+            for ((name, screen) in listOf("week" to Screen.CALENDAR, "voyage" to Screen.VOYAGE, "patterns" to Screen.LOGBOOK, "settings" to Screen.SETTINGS)) for (light in listOf(false, true))
+                draw("$name-${if (light) "light" else "dark"}", model(60, dark.copy(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK)), 1240, 900, screen)
+            draw("settings-more", model(60, dark), 1240, 1560, Screen.SETTINGS)
         }
     }
 
@@ -247,7 +319,7 @@ class Gallery {
                     m.replaceAll(m.state.copy(sailed = far, wearing = Gift.entries.toSet().takeIf { n == 1 }?.let { setOf(Gift.STRAW_HAT, Gift.SHELLS, Gift.LANTERN) }.orEmpty() + if (n == 2) setOf(Gift.CAPTAIN, Gift.STARS, Gift.LIGHTS, Gift.BOW_TIE) else emptySet())
                         .throwBottle("You made it through a hard month. Go outside today.", today.plusDays(-30), today, "b").throwBottle("Later", today, today.plusDays(91), "c").let { if (n == 2) it.openBottle("b") else it })
                     m.note = null
-                }, 1240, 1300) { scene, _ -> scene.click(1240f - 244f, 40f); clock(900) }
+                }, 1240, 1300, Screen.LOGBOOK)
                 draw("steps-$end", model(100, look).also { m ->
                     m.replaceAll(m.state.copy(tasks = m.state.tasks.map { if (it.id == "t1") it.copy(steps = listOf(Step("Open the file", true), Step("Write the title"), Step("Add one picture"))) else it }).throwBottle("Go outside today.", today.plusDays(-30), today, "b"))
                     m.note = null
@@ -267,7 +339,7 @@ class Gallery {
         onWindowThread {
             val dark = Settings(theme = ThemeChoice.DARK)
             draw("quick-add", model(60, dark), 610, 140, { QuickAddWindow(it) {} })
-            draw("voyage-narrow", model(100, dark).also { it.replaceAll(it.state.copy(sailed = 80, wearing = setOf(Gift.FLOWER, Gift.SCARF))); it.note = null }, 520, 1500) { scene, _ -> scene.click(213f, 79f); clock(900) }
+            draw("voyage-narrow", model(100, dark).also { it.replaceAll(it.state.copy(sailed = 80, wearing = setOf(Gift.FLOWER, Gift.SCARF))); it.note = null }, 520, 1500, Screen.VOYAGE)
             draw("empty-head", model(60, dark), 1240, 900) { scene, _ ->
                 scene.click(1147f, 491f); clock(900)
             }
@@ -286,9 +358,8 @@ class Gallery {
     fun changing() {
         assumeTrue(folder != null)
         onWindowThread {
-            for (design in Design.entries) {
-                val name = design.name.lowercase()
-                val model = model(100, Settings(theme = ThemeChoice.LIGHT, design = design))
+            for ((name, look) in Design.entries.map { it.name.lowercase() to Settings(design = it) } + ("huge" to Settings(letters = Letters.HAND, textSize = TextSize.HUGE))) {
+                val model = model(100, look.copy(theme = ThemeChoice.LIGHT))
                 for (n in 0..13) model.addText(listOf("sort the photos", "write to anna", "fix the bike 45 min", "pay the bill 5 min")[n % 4] + " $n")
                 model.change { it.copy(habits = listOf(Habit("h", "Read a chapter")), routine = listOf(RoutineStep("r", "Wash my face", Half.MORNING))) }
                 model.note = null
@@ -345,37 +416,43 @@ class Gallery {
         }
     }
 
-    /** The same for a busy My day, while habits are ticked and after that. */
+    /** The same for My day, a full month and many notes, while something changes there and after that. */
     @Test
-    fun myDayFrames() {
+    fun otherFrames() {
         assumeTrue(folder != null)
         onWindowThread {
             ImageComposeScene(1, 1).close() // Sets up the drawing that the scenes below need.
-            val report = Design.entries.map { design ->
-                val model = full(80, Settings(theme = ThemeChoice.DARK, design = design))
-                val frames = FrameRecomposer(Dispatchers.Unconfined) { }
-                val scene = CanvasLayersComposeScene(frames, Density(1f), size = IntSize(1240, 1400))
-                scene.setContent { App(model, computer) }
-                var now = 0L
-                fun frame(): Double {
-                    val start = System.nanoTime()
-                    frames.performFrame(now)
-                    scene.measureAndLayout()
-                    PictureRecorder().use { scene.draw(it.beginRecording(Rect.makeWH(1240f, 1400f)).asComposeCanvas()); it.finishRecordingAsPicture().close() }
-                    now += 16_000_000
-                    return (System.nanoTime() - start) / 1e6
-                }
-                frame()
-                for (type in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) scene.sendPointerEvent(type, Offset(851f, 40f))
-                repeat(150) { if (it % 15 == 0) model.tickHabit(model.state.habits[0], today); frame() }
-                val moving = List(60) { if (it % 15 == 0) model.tickHabit(model.state.habits[0], today); frame() }.sorted()
-                repeat(60) { frame() }
-                val calm = List(60) { frame() }.sorted()
-                scene.close(); frames.close()
-                "%s ticking: usual %.1f, slowest %.1f ms. calm: usual %.1f ms\n".format(design, moving[30], moving.last(), calm[30])
+            val report = StringBuilder()
+            for (design in Design.entries) {
+                fun settings() = Settings(theme = ThemeChoice.DARK, design = design)
+                val busy = full(80, settings()).also { m -> m.change { state -> (0..99).fold(state) { all, n -> all.add(readTask("task number $n", today, "b$n")!!.copy(date = today.plusDays(n % 28 - 14 + 14))) } } }
+                val many = model(80, settings()).also { m -> repeat(200) { m.writeMemo("n$it", "Note number $it\nwith a second line", LocalDateTime(2026, 12, 1 + it % 27, 10, it % 60)) }; m.openMemo("n7") }
+                report.append(design).append(" My day, ticking: ").append(frames(Screen.MY_DAY, busy) { busy.tickHabit(busy.state.habits[0], today) })
+                report.append(design).append(" month, next day: ").append(frames(Screen.CALENDAR, busy) { n -> busy.calendarDay = today.plusDays(n % 4 - 3) })
+                report.append(design).append(" 200 notes, typing: ").append(frames(Screen.NOTES, many) { n -> many.writeMemo("n7", "Note number 7\n" + "a".repeat(n), LocalDateTime(2026, 12, 27, 11, n % 60)) })
             }
-            folder!!.resolve("myday-frames.txt").toFile().writeText(report.joinToString(""))
+            folder!!.resolve("other-frames.txt").toFile().writeText(report.toString())
         }
+    }
+
+    private fun frames(screen: Screen, model: AppModel, change: (Int) -> Unit): String {
+        val frames = FrameRecomposer(Dispatchers.Unconfined) { }
+        val scene = CanvasLayersComposeScene(frames, Density(1f), size = IntSize(1240, 1400))
+        scene.setContent { App(model, computer, screen) }
+        var now = 0L
+        fun frame(): Double {
+            val start = System.nanoTime()
+            frames.performFrame(now)
+            scene.measureAndLayout()
+            PictureRecorder().use { scene.draw(it.beginRecording(Rect.makeWH(1240f, 1400f)).asComposeCanvas()); it.finishRecordingAsPicture().close() }
+            now += 16_000_000
+            return (System.nanoTime() - start) / 1e6
+        }
+        val first = frame()
+        // The frame right after each change is the heavy one.
+        val heavy = List(24) { n -> change(n); val most = maxOf(frame(), frame()); repeat(10) { frame() }; most }.drop(8).sorted()
+        scene.close(); frames.close()
+        return "opens in %.0f ms, usual %.1f, slowest %.1f ms\n".format(first, heavy[8], heavy.last())
     }
 
     private fun timed(model: AppModel, render: (Long) -> Unit): String {

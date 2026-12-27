@@ -106,10 +106,15 @@ class ThemeTest {
             }
             val (c, sea) = page
             for (shine in front) check("button", c.onPrimary, c.primary.lit(shine))
+            val tides = (0..10).map { lookFor(water, it * 10f, dark).scheme.primary.copy(alpha = PAST_WATER) }
             for ((place, plain) in mapOf("sky" to sea.sky, "sea" to sea.sea, "sun" to sea.sun)) for (beam in if (glass) listOf(0f, 1.15f * RAY * DRY_LIGHT) else listOf(0f)) {
                 val behind = plain.lit(beam)
                 check("headline on $place", c.onBackground, behind)
                 val panel = if (glass) sea.tint.compositeOver(behind) else c.surfaceContainer
+                for (shine in front) for (tide in tides) {
+                    check("past day over $place", c.onSurface, tide.compositeOver(sea.card.compositeOver(panel).lit(shine)))
+                    check("past day of another month over $place", c.onSurface, tide.compositeOver(panel.lit(shine)))
+                }
                 for (shine in front) for ((name, back) in mapOf("panel" to panel, "card" to sea.card.compositeOver(if (glass) sea.tint.compositeOver(panel) else panel), "button" to sea.card.compositeOver(panel))) {
                     check("text on $name over $place", c.onSurface, back.lit(shine))
                     check("small on $name over $place", c.onSurfaceVariant, back.lit(shine))

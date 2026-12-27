@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -77,10 +79,11 @@ fun MyDayScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> U
 
 /** A panel that grows and shrinks calmly with what is in it. */
 @Composable
-fun DayPanel(title: String, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().material(Part.PANEL).then(if (LocalStill.current) Modifier else Modifier.animateContentSize()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+fun DayPanel(title: String, icon: Icon, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+    // Its own layer, so a change in one part does not draw the others again.
+    Column(Modifier.graphicsLayer().fillMaxWidth().material(Part.PANEL).then(if (LocalStill.current) Modifier else Modifier.animateContentSize()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            PanelTitle(title, icon, Modifier.weight(1f))
             action()
         }
         content()
@@ -107,28 +110,32 @@ private fun WeekStrip(model: AppModel, day: LocalDate) {
     val state = model.state
     val colors = MaterialTheme.colorScheme
     val moves = remember(state, model.today) { state.suggestions(model.today) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        week.forEach { date ->
-            val on = date == day
-            val ink = if (on) colors.onPrimary else colors.onSurface
-            val tasks = state.tasks.count { !it.done && (moves[it.id] ?: it.date) == date }
-            Column(
-                Modifier.weight(1f)
-                    .selectable(on, null, touch(MaterialTheme.shapes.medium, if (on) colors.onPrimary else colors.primary), role = Role.RadioButton) { model.day = date }
-                    .semantics { contentDescription = "${date.weekday()} ${date.short()}" }
-                    .material(if (on) Part.STRONG else Part.CARD, MaterialTheme.shapes.medium).padding(vertical = 9.dp, horizontal = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(if (date == model.today) "Today" else date.weekday().take(3), color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
-                Text("${date.day}", color = ink, style = MaterialTheme.typography.titleLarge)
-                Text(when (tasks) { 0 -> ""; 1 -> "1 task"; else -> "$tasks tasks" }, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+    BoxWithConstraints {
+        // Short words where long ones would be cut off.
+        val short = maxWidth < 460.dp * LocalDensity.current.fontScale
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (short) 5.dp else 8.dp)) {
+            week.forEach { date ->
+                val on = date == day
+                val ink = if (on) colors.onPrimary else colors.onSurface
+                val tasks = state.tasks.count { !it.done && (moves[it.id] ?: it.date) == date }
+                Column(
+                    Modifier.weight(1f)
+                        .selectable(on, null, touch(MaterialTheme.shapes.medium, if (on) colors.onPrimary else colors.primary), role = Role.RadioButton) { model.day = date }
+                        .semantics { contentDescription = "${date.weekday()} ${date.short()}" + when (tasks) { 0 -> ""; 1 -> ", 1 task"; else -> ", $tasks tasks" } }
+                        .material(if (on) Part.STRONG else Part.CARD, MaterialTheme.shapes.medium).padding(vertical = 9.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(if (date == model.today && !short) "Today" else date.weekday().take(3), color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                    Text("${date.day}", color = ink, style = MaterialTheme.typography.titleLarge)
+                    Text(when { tasks == 0 -> ""; short -> "$tasks"; tasks == 1 -> "1 task"; else -> "$tasks tasks" }, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ComingUpPart(model: AppModel, onOpen: (Task) -> Unit) = DayPanel("Coming up") {
+private fun ComingUpPart(model: AppModel, onOpen: (Task) -> Unit) = DayPanel("Coming up", DayPart.COMING_UP.icon) {
     val coming = remember(model.state.tasks, model.today) { model.state.comingUp(model.today) }
     var all by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -152,24 +159,32 @@ private fun ComingUpPart(model: AppModel, onOpen: (Task) -> Unit) = DayPanel("Co
 }
 
 @Composable
-private fun TasksPart(model: AppModel, day: LocalDate, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Unit) = DayPanel("Tasks and reminders") {
+private fun TasksPart(model: AppModel, day: LocalDate, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Unit) = DayPanel("Tasks and reminders", DayPart.TASKS.icon) {
+    val state = model.state
+    val today = model.today
+    val missed = state.missed(today)
+    if (day == today) {
+        CompactAdd(model)
+        if (missed.isNotEmpty()) Action(if (missed.size == 1) "Bring 1 missed to today" else "Bring ${missed.size} missed to today", model::bringMissed)
+    }
+    TasksOn(model, day, onOpen)
+    if (day != today) Action("Add a task", { onAdd(day) })
+}
+
+/** The tasks of one day, below each other. */
+@Composable
+fun TasksOn(model: AppModel, day: LocalDate, onOpen: (Task) -> Unit) {
     val state = model.state
     val today = model.today
     val moves = remember(state, today) { state.suggestions(today) }
     val tasks = remember(state.tasks, moves, day, model.settling) {
         state.tasks.filter { if (it.done) (it.doneOn ?: it.date) == day else (moves[it.id] ?: it.date) == day }.sortedWith(inDayOrder(model.settling))
     }
-    val missed = state.missed(today)
-    if (day == today) {
-        CompactAdd(model)
-        if (missed.isNotEmpty()) Action(if (missed.size == 1) "Bring 1 missed to today" else "Bring ${missed.size} missed to today", model::bringMissed)
-    }
     if (tasks.isEmpty()) Text("Nothing here yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     tasks.forEach { task ->
         TaskCard(task, waiting = task.id in moves && !task.done, onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) },
             fresh = model.newest == task.id, onStep = { model.toggleStep(task, it) }, wide = true)
     }
-    if (day != today) Action("Add a task", { onAdd(day) })
 }
 
 @Composable

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import tidewise.core.Corners
 import tidewise.core.Design
+import tidewise.core.Letters
 import tidewise.core.Water
 
 /** A base colour, and one accent each for low, middle and high tide. */
@@ -179,7 +180,7 @@ fun Look.onPaper(accent: Color, layer: Color, dark: Boolean) =
 
 @Composable
 private fun Within(look: Look, wet: Boolean, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = look.scheme, typography = type) {
+    MaterialTheme(colorScheme = look.scheme) {
         CompositionLocalProvider(LocalSea provides look.sea, LocalWet provides wet, LocalContentColor provides look.scheme.onSurface, content = content)
     }
 
@@ -201,27 +202,29 @@ fun blend(from: Look, to: Look, part: Float): Look {
     )
 }
 
-/** The round letters have tall lines, made for many scripts. This keeps them close to their neighbours. */
-private fun title(size: Float, line: Float, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
-    fontFamily = TitleFont, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight,
-    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-)
+private fun typeOf(fonts: Fonts): Typography {
+    /** The round letters have tall lines, made for many scripts. This keeps them close to their neighbours. */
+    fun title(size: Float, line: Float, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
+        fontFamily = fonts.title, fontSize = (size * fonts.scale).sp, lineHeight = line.sp, fontWeight = weight,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
 
-private fun text(size: Float, line: Float, weight: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = TextFont, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    fun text(size: Float, line: Float, weight: FontWeight = FontWeight.Normal) =
+        TextStyle(fontFamily = fonts.text, fontSize = (size * fonts.scale).sp, lineHeight = line.sp, fontWeight = weight)
 
-private val type = Typography(
-    displayLarge = title(76f, 78f, FontWeight.Bold), displayMedium = title(52f, 56f), displaySmall = title(40f, 44f),
-    headlineLarge = title(34f, 38f), headlineMedium = title(29f, 34f), headlineSmall = title(25f, 30f),
-    titleLarge = title(25f, 30f, FontWeight.Bold), titleMedium = title(18.5f, 24f), titleSmall = title(16f, 21f),
-    bodyLarge = text(17f, 23f), bodyMedium = text(15.5f, 21f), bodySmall = text(14f, 18.5f),
-    labelLarge = text(15.5f, 20f, FontWeight.Medium), labelMedium = text(14f, 18f, FontWeight.Medium), labelSmall = text(13f, 17f, FontWeight.Medium),
-)
+    return Typography(
+        displayLarge = title(76f, 78f, FontWeight.Bold), displayMedium = title(52f, 56f), displaySmall = title(40f, 44f),
+        headlineLarge = title(34f, 38f), headlineMedium = title(29f, 34f), headlineSmall = title(25f, 30f),
+        titleLarge = title(25f, 30f, FontWeight.Bold), titleMedium = title(18.5f, 24f), titleSmall = title(16f, 21f),
+        bodyLarge = text(17f, 23f), bodyMedium = text(15.5f, 21f), bodySmall = text(14f, 18.5f),
+        labelLarge = text(15.5f, 20f, FontWeight.Medium), labelMedium = text(14f, 18f, FontWeight.Medium), labelSmall = text(13f, 17f, FontWeight.Medium),
+    )
+}
 
 @Composable
-fun TideTheme(look: Look, still: Boolean, design: Design = Design.GLASS, corners: Corners = Corners.MATCH, content: @Composable () -> Unit) {
+fun TideTheme(look: Look, still: Boolean, design: Design = Design.GLASS, corners: Corners = Corners.MATCH, letters: Letters = Letters.ROUND, content: @Composable () -> Unit) {
     val rounding = roundingOf(design, corners)
-    MaterialTheme(colorScheme = look.scheme, shapes = remember(rounding) { rounding.shapes() }, typography = type) {
+    MaterialTheme(colorScheme = look.scheme, shapes = remember(rounding) { rounding.shapes() }, typography = remember(letters) { typeOf(fontsOf(letters)) }) {
         CompositionLocalProvider(LocalSea provides look.sea, LocalStill provides still, LocalDesign provides design, LocalRounding provides rounding, content = content)
     }
 }

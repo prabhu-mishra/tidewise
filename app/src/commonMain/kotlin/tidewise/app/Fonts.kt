@@ -1,9 +1,9 @@
 package tidewise.app
 
 import androidx.compose.ui.text.font.FontFamily
+import tidewise.core.Letters
 
-/** Round letters for titles, numbers and names of days. */
-expect val TitleFont: FontFamily
+/** [title] is for titles, numbers and names of days, [text] for everything else. [scale] makes all of them look equally large. */
+class Fonts(val title: FontFamily, val text: FontFamily, val scale: Float = 1f)
 
-/** Clear letters for everything else. */
-expect val TextFont: FontFamily
+expect fun fontsOf(letters: Letters): Fonts

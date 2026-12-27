@@ -34,7 +34,7 @@ private sealed interface Slot {
 
 /**
  * Days side by side. All cards share one parent, so a card can glide to another day.
- * [rows] gives the columns in each row with their relative widths, for a width in dp.
+ * [rows] gives the columns in each row with their relative widths, for a width in dp at the usual size of text.
  */
 @Composable
 fun Board(
@@ -52,7 +52,8 @@ fun Board(
     val width = constraints.maxWidth
     val placed = mutableListOf<Triple<Placeable, Int, Int>>()
     var top = 0
-    for (row in rows(width.toDp().value)) {
+    // Larger text needs wider cards, as if the window were smaller.
+    for (row in rows(width.toDp().value / fontScale)) {
         val free = width - gap * (row.size - 1)
         val total = row.sumOf { it.second.toDouble() }.toFloat()
         var left = 0
@@ -96,13 +97,13 @@ fun Layers(
 ) = Days(columns, gliding, panel, header, footer, card, modifier) { bySlot, constraints ->
     val width = constraints.maxWidth
     val inner = (width - side.roundToPx() * 2).coerceAtLeast(0)
-    val beside = inner >= 720.dp.roundToPx()
+    val beside = inner >= (720.dp * fontScale).roundToPx()
     val gap = 10.dp.roundToPx()
     val padding = 18.dp.roundToPx()
-    val name = if (beside) 150.dp.roundToPx() else 0
+    val name = if (beside) (150.dp * fontScale).roundToPx() else 0
     val left = side.roundToPx() + name
     val room = inner - name
-    val across = ((room + gap) / (232.dp.roundToPx() + gap)).coerceAtLeast(1)
+    val across = ((room + gap) / ((232.dp * fontScale).roundToPx() + gap)).coerceAtLeast(1)
     val cardWidth = (room - gap * (across - 1)) / across
     val panels = mutableListOf<Triple<Placeable, Int, Int>>()
     val placed = mutableListOf<Triple<Placeable, Int, Int>>()

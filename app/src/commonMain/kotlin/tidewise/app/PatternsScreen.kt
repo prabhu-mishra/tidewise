@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import tidewise.core.Water
 import tidewise.core.careSummary
 import tidewise.core.comebacks
@@ -135,9 +136,15 @@ private fun Water(value: Int, dark: Boolean) =
     Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceAtLeast(4) / 100f).background(lookFor(LocalWater.current, value.toFloat(), dark).scheme.primary))
 
 @Composable
-fun Panel(title: String, content: @Composable () -> Unit) {
+fun PanelTitle(title: String, icon: Icon?, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+    if (icon != null) Glyph(icon, ink = MaterialTheme.colorScheme.primary, size = 22.sp)
+    Text(title, style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+fun Panel(title: String, icon: Icon? = null, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().material(Part.PANEL).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        PanelTitle(title, icon)
         content()
     }
 }

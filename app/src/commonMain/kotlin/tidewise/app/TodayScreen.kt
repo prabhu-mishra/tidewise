@@ -350,20 +350,14 @@ private fun TodayEnd(tasks: List<Task>, level: Level) {
 }
 
 @Composable
-fun WeekScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Unit) {
+fun WeekScreen(model: AppModel, span: @Composable () -> Unit, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Unit) {
     var week by rememberSaveable { mutableStateOf(0) }
     val state = model.state
     val today = model.today
     val moves = remember(state, today) { state.suggestions(today) }
     val first = today.plusDays(week * 7)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (week == 0) "The next seven days" else "${first.short()} to ${first.plusDays(6).short()}",
-                style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            Action("Earlier", { week-- })
-            if (week != 0) Action("Now", { week = 0 })
-            Action("Later", { week++ })
-        }
+        CalendarHead(if (week == 0) "The next seven days" else "${first.short()} to ${first.plusDays(6).short()}", span, week == 0, { week-- }, { week = 0 }, { week++ })
         Board(
             columns = columnsFor(state.tasks, moves, (0..6).map(first::plusDays), model.settling),
             rows = { width ->

@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -48,7 +49,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.delay
 import tidewise.core.Design
@@ -60,9 +65,9 @@ import tidewise.core.gifts
 import tidewise.core.newId
 
 /** A screen with a [place] can be turned off in Settings. */
-enum class Screen(val title: String, val key: Key, val place: Place? = null) {
-    TODAY("Today", Key.One), MY_DAY("My day", Key.Two, Place.MY_DAY), WEEK("Week", Key.Three, Place.WEEK),
-    VOYAGE("Voyage", Key.Four, Place.VOYAGE), LOGBOOK("Logbook", Key.Five, Place.LOGBOOK), SETTINGS("Settings", Key.Six)
+enum class Screen(val title: String, val key: Key, val icon: Icon, val place: Place? = null) {
+    TODAY("Today", Key.One, Icon.TODAY), MY_DAY("My day", Key.Two, Icon.MY_DAY, Place.MY_DAY), CALENDAR("Calendar", Key.Three, Icon.CALENDAR, Place.WEEK), NOTES("Notes", Key.Four, Icon.NOTES, Place.NOTES),
+    VOYAGE("Voyage", Key.Five, Icon.VOYAGE, Place.VOYAGE), LOGBOOK("Logbook", Key.Six, Icon.LOGBOOK, Place.LOGBOOK), SETTINGS("Settings", Key.Seven, Icon.SETTINGS)
 }
 
 private data class Change(val from: Pair<Water, Boolean>, val to: Pair<Water, Boolean>, val part: Float)
@@ -119,11 +124,11 @@ private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: B
     val page = remember(plain, settings.design) { plain.madeOf(settings.design, settings.water, dark) }
     val looks = Looks(page, (if (dark) plain else rememberLook(settings.water, true, tide, model.still)).onWater(), remember(settings.water, dark) { depths(settings.water, dark) }, surfaceOf(settings.water, dark), dark)
     val light = remember { Light() }
-    val density = LocalDensity.current
+    val density = LocalDensity.current.let { Density(it.density, it.fontScale * settings.textSize.percent / 100f) }
     if (settings.design == Design.GLASS) LaunchedEffect(light.room, density) { light.beams = beams(light.room, density) }
-    TideTheme(page, model.still, settings.design, settings.corners) {
+    TideTheme(page, model.still, settings.design, settings.corners, settings.letters) {
         val gifts = remember(model.state.sailed, model.state.wearing) { model.state.gifts() }
-        CompositionLocalProvider(LocalGifts provides gifts, LocalLooks provides looks, LocalLight provides light) {
+        CompositionLocalProvider(LocalGifts provides gifts, LocalLooks provides looks, LocalLight provides light, LocalDensity provides density) {
             Box(Modifier.fillMaxSize().onSizeChanged { light.room = it.toSize() }.follow(light, settings.design == Design.GLASS && !model.still), propagateMinConstraints = true) { content(energy, dark) }
         }
     }
@@ -142,13 +147,29 @@ fun QuickAddWindow(model: AppModel, onClose: () -> Unit) = Themed(model) { _, _ 
     ) { Box(Modifier.padding(12.dp), Alignment.Center) { QuickAdd(model, focus, onAdded = onClose) } }
 }
 
+private val TAB_SIDE = 13.dp
+
+/** How wide the tabs are when each shows its name. */
 @Composable
-fun App(model: AppModel, computer: Computer) {
-    var screen by remember { mutableStateOf(Screen.TODAY) }
+private fun roomForNames(screens: List<Screen>): Dp {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    return remember(screens, style, density) {
+        with(density) { screens.map { measurer.measure(it.title, style).size.width.toDp() + 20.sp.toDp() + ICON_GAP + TAB_SIDE * 2 }.fold(8.dp) { all, one -> all + one } }
+    }
+}
+
+@Composable
+fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
+    var screen by remember { mutableStateOf(start) }
     var editing by remember { mutableStateOf<Pair<Task, Boolean>?>(null) }
     var emptying by remember { mutableStateOf(false) }
     var addNow by remember { mutableStateOf(0) }
     val quickAdd = remember { FocusRequester() }
+    // Without this, keys such as Ctrl+2 do nothing until something has been pressed.
+    val whole = remember { FocusRequester() }
+    LaunchedEffect(screen, model.night == null, model.focusOpen || model.focus != null) { runCatching { whole.requestFocus() } }
     LaunchedEffect(addNow) { if (addNow > 0) quickAdd.requestFocus() }
 
     LaunchedEffect(model.settling) {
@@ -181,16 +202,16 @@ fun App(model: AppModel, computer: Computer) {
                     else -> return@onPreviewKeyEvent false
                 }
                 true
-            },
+            }.focusRequester(whole).focusTarget(),
             color = MaterialTheme.colorScheme.background,
         ) {
             // The name and the tabs. In a narrow window the tabs go below the name.
             val top: @Composable (Color) -> Unit = { ink ->
                 BoxWithConstraints {
-                    val narrow = maxWidth < 560.dp
+                    val named = maxWidth >= roomForNames(screens)
                     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Text("Tidewise", style = MaterialTheme.typography.titleLarge, color = ink, softWrap = false)
-                        val tabs = @Composable { back: Modifier -> Segments(screens.map { it to it.title }, screen, { screen = it }, back, role = Role.Tab, side = if (narrow) 7.dp else 16.dp) }
+                        val tabs = @Composable { back: Modifier -> Segments(screens.map { it to it.title }, screen, { screen = it }, back, role = Role.Tab, side = if (named) TAB_SIDE else 7.dp, icon = { it.icon }, onlyIcon = { !named && it != screen }) }
                         if (screen == Screen.TODAY) OnWater { tabs(Modifier.background(LocalLooks.current.depths.first(), MaterialTheme.shapes.control)) } else tabs(Modifier)
                     }
                 }
@@ -202,19 +223,23 @@ fun App(model: AppModel, computer: Computer) {
                     Box(Modifier.fillMaxSize().background(LocalLooks.current.depths.last()).verticalScroll(rememberScrollState())) {
                         TodayScreen(model, energy, quickAdd, computer::time, room, side, { emptying = true }, { editing = it to false }, { model.day = model.today; screen = Screen.MY_DAY }, top)
                     }
-                } else Column(
-                    Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 32.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Column(Modifier.widthIn(max = WIDEST).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        top(MaterialTheme.colorScheme.onBackground)
-                        when (screen) {
-                            Screen.TODAY -> Unit
-                            Screen.MY_DAY -> MyDayScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
-                            Screen.WEEK -> WeekScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
-                            Screen.VOYAGE -> VoyageScreen(model)
-                            Screen.LOGBOOK -> PatternsScreen(model, dark)
-                            Screen.SETTINGS -> SettingsScreen(model, computer, dark)
+                } else BoxWithConstraints {
+                    val side = if (maxWidth < 640.dp) 16.dp else 32.dp
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = side, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(Modifier.widthIn(max = WIDEST).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                            top(MaterialTheme.colorScheme.onBackground)
+                            when (screen) {
+                                Screen.TODAY -> Unit
+                                Screen.MY_DAY -> MyDayScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
+                                Screen.CALENDAR -> CalendarScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
+                                Screen.NOTES -> NotesScreen(model, computer::time)
+                                Screen.VOYAGE -> VoyageScreen(model)
+                                Screen.LOGBOOK -> PatternsScreen(model, dark)
+                                Screen.SETTINGS -> SettingsScreen(model, computer, dark)
+                            }
                         }
                     }
                 }

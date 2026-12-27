@@ -1,21 +1,21 @@
 package tidewise.app
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
-import tidewise.core.ONE_MINUTE
-import tidewise.core.Sleep
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performMouseInput
 import tidewise.core.DayCare
 import tidewise.core.Mood
+import tidewise.core.ONE_MINUTE
+import tidewise.core.Sleep
 import tidewise.core.careOn
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -102,7 +102,7 @@ class CareTest : AppTesting() {
         assertTrue(!model.breathing)
         mainClock.advanceTimeBy(1200)
         begin()
-        onNodeWithText("Week").performClick()
+        onNodeWithText("Calendar").performClick()
         mainClock.advanceTimeBy(200)
         assertTrue(!model.breathing)
     }

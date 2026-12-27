@@ -11,6 +11,7 @@ import tidewise.core.Effort
 import tidewise.core.Gift
 import tidewise.core.Half
 import tidewise.core.Island
+import tidewise.core.Letters
 import tidewise.core.Level
 import tidewise.core.Mood
 import tidewise.core.Repeat
@@ -26,6 +27,8 @@ val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "
 private val MONTH_NAMES = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 fun LocalDate.weekday(): String = DAY_NAMES[dayOfWeek.isoDayNumber - 1]
+private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+fun LocalDate.monthName(): String = MONTHS[month.number - 1]
 fun LocalDate.month(): String = MONTH_NAMES[month.number - 1]
 fun LocalDate.short(): String = "$day ${MONTH_NAMES[month.number - 1]}"
 
@@ -97,6 +100,8 @@ fun CareSummary.sentences(): List<String> = buildList {
 }
 
 fun Design.label(): String = when (this) { Design.GLASS -> "Full glass"; Design.CLAY -> "Clay"; Design.PAPER -> "Paper" }
+
+fun Letters.label(): String = when (this) { Letters.ROUND -> "Round"; Letters.SIMPLE -> "Simple"; Letters.HAND -> "Handwriting"; Letters.CLEAR -> "Easy to read" }
 
 fun Water.label(): String = when (this) {
     Water.LAGOON -> "Lagoon"
