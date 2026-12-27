@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -37,7 +38,9 @@ import kotlinx.datetime.LocalDateTime
 import tidewise.core.Ambience
 import tidewise.core.Care
 import tidewise.core.Corners
+import tidewise.core.DayPart
 import tidewise.core.Design
+import tidewise.core.Place
 import tidewise.core.REMIND_CHOICES
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
@@ -66,65 +69,93 @@ interface Computer {
 @Composable
 fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
     val settings = model.state.settings
-    Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Panel("Look") {
-            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Water.entries.forEach { water -> Swatch(water, settings.water == water, dark) { model.settings { it.copy(water = water) } } }
-            }
-            Segments(
-                listOf(ThemeChoice.SYSTEM to "Match system", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark"),
-                settings.theme, { choice -> model.settings { it.copy(theme = choice) } },
-            )
-            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Design.entries.forEach { design -> Sample(design, settings.corners, settings.design == design) { model.settings { it.copy(design = design) } } }
-            }
-            Text("Corners")
-            Segments(
-                listOf(Corners.MATCH to "Match the design", Corners.SLIGHT to "Slightly round", Corners.ROUND to "Round", Corners.FULL to "Fully round"),
-                settings.corners, { choice -> model.settings { it.copy(corners = choice) } },
-            )
-            Option("Sky follows the clock", "Sunrise, day, sunset and stars on Today. Off keeps it at midday.", settings.skyFollowsClock) { on -> model.settings { it.copy(skyFollowsClock = on) } }
-            Option("Reduce motion", if (model.desktopStill) "On, because your desktop asks for it." else "Stops the water, the rings and the gliding cards.", model.still, enabled = !model.desktopStill) { on -> model.settings { it.copy(reducedMotion = on) } }
-        }
-        Panel("How much fits in a day") {
-            Budget("Mid tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
-            Budget("Low tide", settings.lowBudget) { value -> model.settings { it.copy(lowBudget = value) } }
-            Text("Appointments always stay, even when they go over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Panel("On your day") {
-            listOf(
-                Triple(Care.WATER, "Water", "Count cups. The otter drinks with you."), Triple(Care.SLEEP, "Sleep", "Offers a tide that suits the night you had."),
-                Triple(Care.MOOD, "Mood", "Shown next to your energy in Logbook."), Triple(Care.MOVEMENT, "Movement", "Minutes walked, stretched or trained."),
-            ).forEach { (care, name, help) ->
-                Option(name, help, care in settings.care) { on -> model.settings { it.copy(care = if (on) it.care + care else it.care - care) } }
-            }
-            Option("Drop sound", "A small splash when you finish a task.", settings.dropSound) { on ->
-                model.settings { it.copy(dropSound = on) }
-                if (on) computer.drop()
-            }
-        }
-        Panel("Reminders") {
-            if (computer.canRemind) {
-                Option("Remind me before timed tasks", "Closing the window keeps Tidewise in the tray, so it can still remind you.", settings.reminders) { on ->
-                    model.settings { it.copy(reminders = on) }
+        val left = @Composable {
+            Panel("Look") {
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Water.entries.forEach { water -> Swatch(water, settings.water == water, dark) { model.settings { it.copy(water = water) } } }
                 }
-                if (settings.reminders) Segments(
-                    REMIND_CHOICES.map { it to if (it == 0) "At the start" else "$it min" },
-                    settings.remindBefore, { choice -> model.settings { it.copy(remindBefore = choice) } },
+                Segments(
+                    listOf(ThemeChoice.SYSTEM to "Match system", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark"),
+                    settings.theme, { choice -> model.settings { it.copy(theme = choice) } },
                 )
-            } else Text("This desktop does not accept notifications, so Tidewise cannot remind you.", style = MaterialTheme.typography.bodyMedium)
-            computer.startsAtLogin?.let { on ->
-                Option("Start at login", "Tidewise waits in the tray.", on, onChange = computer::startAtLogin)
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Design.entries.forEach { design -> Sample(design, settings.corners, settings.design == design) { model.settings { it.copy(design = design) } } }
+                }
+                Text("Corners")
+                Segments(
+                    listOf(Corners.MATCH to "Match the design", Corners.SLIGHT to "Slightly round", Corners.ROUND to "Round", Corners.FULL to "Fully round"),
+                    settings.corners, { choice -> model.settings { it.copy(corners = choice) } },
+                )
+                Option("Sky follows the clock", "Sunrise, day, sunset and stars on Today. Off keeps it at midday.", settings.skyFollowsClock) { on -> model.settings { it.copy(skyFollowsClock = on) } }
+                Option("Reduce motion", if (model.desktopStill) "On, because your desktop asks for it." else "Stops the water, the rings and the gliding cards.", model.still, enabled = !model.desktopStill) { on -> model.settings { it.copy(reducedMotion = on) } }
+            }
+            Panel("How much fits in a day") {
+                Budget("Mid tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
+                Budget("Low tide", settings.lowBudget) { value -> model.settings { it.copy(lowBudget = value) } }
+                Text("Appointments always stay, even when they go over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Panel("Reminders") {
+                if (computer.canRemind) {
+                    Option("Remind me before timed tasks", "Closing the window keeps Tidewise in the tray, so it can still remind you.", settings.reminders) { on ->
+                        model.settings { it.copy(reminders = on) }
+                    }
+                    if (settings.reminders) Segments(
+                        REMIND_CHOICES.map { it to if (it == 0) "At the start" else "$it min" },
+                        settings.remindBefore, { choice -> model.settings { it.copy(remindBefore = choice) } },
+                    )
+                } else Text("This desktop does not accept notifications, so Tidewise cannot remind you.", style = MaterialTheme.typography.bodyMedium)
+                computer.startsAtLogin?.let { on ->
+                    Option("Start at login", "Tidewise waits in the tray.", on, onChange = computer::startAtLogin)
+                }
+            }
+            Panel("Your data") {
+                Text("Everything stays on this computer, in ${computer.place}.", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Action("Save a backup", computer::export)
+                    Action("Open a backup", computer::import)
+                }
+                Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+6 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Panel("Your data") {
-            Text("Everything stays on this computer, in ${computer.place}.", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Action("Save a backup", computer::export)
-                Action("Open a backup", computer::import)
+        val right = @Composable {
+            Panel("On Today") {
+                listOf(
+                    Triple(Care.WATER, "Water", "Count cups. The otter drinks with you."), Triple(Care.SLEEP, "Sleep", "Offers a tide that suits the night you had."),
+                    Triple(Care.MOOD, "Mood", "Shown next to your energy in Logbook."), Triple(Care.MOVEMENT, "Movement", "Minutes walked, stretched or trained."),
+                ).forEach { (care, name, help) ->
+                    Option(name, help, care in settings.care) { on -> model.settings { it.copy(care = if (on) it.care + care else it.care - care) } }
+                }
+                Option("Drop sound", "A small splash when you finish a task.", settings.dropSound) { on ->
+                    model.settings { it.copy(dropSound = on) }
+                    if (on) computer.drop()
+                }
             }
-            Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+5 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Panel("Parts of My day") {
+                listOf(
+                    Triple(DayPart.WEEK, "Week", "Choose a day, to look back or plan ahead."), Triple(DayPart.HABITS, "Habits", "Again and again, and smaller on low days."),
+                    Triple(DayPart.SELF_CARE, "Self-care", "A morning and an evening routine."), Triple(DayPart.FITNESS, "Fitness", "Workouts and movement, week by week."),
+                    Triple(DayPart.TRACKERS, "Trackers", "Water, sleep, mood and your own."), Triple(DayPart.COMING_UP, "Coming up", "Appointments and important tasks of the next 30 days."),
+                    Triple(DayPart.TASKS, "Tasks and reminders", "The tasks of the day."),
+                ).forEach { (part, name, help) ->
+                    Option(name, help, part in settings.parts, Place.MY_DAY in settings.places) { on -> model.settings { it.copy(parts = if (on) it.parts + part else it.parts - part) } }
+                }
+                Text("Turning a part off keeps everything in it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Panel("Screens") {
+                listOf(
+                    Triple(Place.MY_DAY, "My day", "Habits, routines, fitness and trackers."), Triple(Place.WEEK, "Week", "Seven days side by side."),
+                    Triple(Place.VOYAGE, "Voyage", "The islands, and letters to yourself."), Triple(Place.LOGBOOK, "Logbook", "Your tides over weeks and months."),
+                ).forEach { (place, name, help) ->
+                    Option(name, help, place in settings.places) { on -> model.settings { it.copy(places = if (on) it.places + place else it.places - place) } }
+                }
+            }
+        }
+        BoxWithConstraints {
+            val gap = Arrangement.spacedBy(16.dp)
+            if (maxWidth < 1160.dp) Column(Modifier.widthIn(max = 760.dp), gap) { left(); right() }
+            else Row(horizontalArrangement = gap) { Column(Modifier.weight(1.5f), gap) { left() }; Column(Modifier.weight(1f), gap) { right() } }
         }
     }
 }

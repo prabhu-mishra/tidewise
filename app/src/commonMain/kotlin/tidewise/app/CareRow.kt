@@ -20,6 +20,7 @@ import tidewise.core.Care
 import tidewise.core.Mood
 import tidewise.core.Sleep
 import tidewise.core.careOn
+import tidewise.core.movedOn
 
 /** Small things worth noticing today. Nothing here has a target. */
 @Composable
@@ -35,10 +36,11 @@ fun CareRow(model: AppModel, turn: FloatState, now: () -> LocalDateTime) = Colum
             if (day.cups > 0) Action("−", { model.drink(-1) }, Modifier.padding(start = 4.dp).semantics { contentDescription = "One cup less" }, weight = Weight.QUIET, small = true)
         }
         if (Care.SLEEP in shown) Blanket(day.sleep, turn, model::slept)
-        if (Care.MOOD in shown) Part("Mood") {
+        if (Care.MOOD in shown) Named("Mood") {
             Segments(listOf(Mood.DOWN to "Down", Mood.EVEN to "Even", Mood.BRIGHT to "Bright"), day.mood, { it?.let(model::mood) }, small = true)
         }
-        if (Care.MOVEMENT in shown) Part(if (day.moved == 0) "Moved" else "Moved ${minutesLabel(day.moved)}") {
+        val moved = model.state.movedOn(model.today)
+        if (Care.MOVEMENT in shown) Named(if (moved == 0) "Moved" else "Moved ${minutesLabel(moved)}") {
             Action("+10", { model.move(10) }, Modifier.semantics { contentDescription = "Moved 10 minutes more" }, small = true)
             if (day.moved > 0) Action("−", { model.move(-10) }, Modifier.semantics { contentDescription = "Moved 10 minutes less" }, weight = Weight.QUIET, small = true)
         }
@@ -65,7 +67,7 @@ fun CareRow(model: AppModel, turn: FloatState, now: () -> LocalDateTime) = Colum
 }
 
 @Composable
-private fun Part(name: String, content: @Composable () -> Unit) =
+private fun Named(name: String, content: @Composable () -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         content()

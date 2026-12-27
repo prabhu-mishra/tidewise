@@ -28,14 +28,21 @@ import org.junit.Assume.assumeTrue
 import tidewise.core.Corners
 import tidewise.core.DayCare
 import tidewise.core.Design
+import tidewise.core.Effort
 import tidewise.core.Gift
+import tidewise.core.Habit
+import tidewise.core.Half
 import tidewise.core.Mood
 import tidewise.core.PlannerState
+import tidewise.core.RoutineStep
 import tidewise.core.Settings
 import tidewise.core.Sleep
 import tidewise.core.Step
 import tidewise.core.ThemeChoice
+import tidewise.core.Tracker
+import tidewise.core.TrackerKind
 import tidewise.core.Water
+import tidewise.core.Workout
 import tidewise.core.add
 import tidewise.core.changeCare
 import tidewise.core.openBottle
@@ -157,6 +164,43 @@ class Gallery {
         }
     }
 
+    private fun full(energy: Int, look: Settings) = model(energy, look).also { m ->
+        val days = (0..40).map { today.plusDays(-it) }
+        m.change { state ->
+            state.copy(
+                habits = listOf(Habit("h1", "Read a chapter", small = "One page", done = days.filterIndexed { n, _ -> n % 3 != 1 }.toSet()), Habit("h2", "Step outside", setOf(1, 3, 5, 7), done = setOf(today)), Habit("h3", "Practise music", setOf(6, 7))),
+                routine = listOf(RoutineStep("r1", "Wash my face", Half.MORNING, true, setOf(today)), RoutineStep("r2", "Eat something", Half.MORNING, true), RoutineStep("r3", "Open the curtains", Half.MORNING), RoutineStep("r4", "Brush my teeth", Half.EVENING, true), RoutineStep("r5", "Dim the lights", Half.EVENING)),
+                workouts = days.filterIndexed { n, _ -> n % 3 == 0 }.mapIndexed { n, day -> Workout("w$n", listOf("Walk", "Strength", "Swim")[n % 3], day, listOf(20, 45, 30)[n % 3], Effort.entries[n % 3], n > 0) },
+                trackers = listOf(Tracker("c", "Coffee", TrackerKind.COUNT, mapOf(today to 2)), Tracker("v", "Vitamins", TrackerKind.YES, mapOf(today to 1)), Tracker("s", "Stress", TrackerKind.SCALE, mapOf(today to 3)), Tracker("p", "Practice", TrackerKind.MINUTES)),
+            )
+        }
+        m.day = today
+    }
+
+    /** My day: busy, empty and narrow. */
+    @Test
+    fun myDay() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            fun ImageComposeScene.open(width: Int) { click(width - 389f, 40f); clock(900) }
+            for (design in Design.entries) for (light in listOf(true, false)) {
+                val look = Settings(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK, design = design)
+                draw("myday-${design.name.lowercase()}-$light", full(if (light) 80 else 15, look), 1240, 1400) { scene, _ -> scene.open(1240) }
+            }
+            val look = Settings(theme = ThemeChoice.LIGHT)
+            draw("myday-empty", AppModel(PlannerState(lastDay = today, settings = look), today), 1240, 1000) { scene, _ -> scene.open(1240) }
+            draw("myday-wide", full(60, look), 1900, 1000) { scene, _ -> scene.open(1688) }
+            draw("myday-narrow", full(60, look), 440, 2400) { scene, _ -> scene.click(108f, 79f); clock(900) }
+            for (design in listOf(Design.GLASS, Design.CLAY)) draw("myday-forms-${design.name.lowercase()}", full(15, look.copy(design = design)), 1240, 1000) { scene, save ->
+                scene.open(1240)
+                scene.click(1155f, 258f); scene.click(540f, 529f); clock(900); save("myday-open-${design.name.lowercase()}")
+                scene.click(100f, 327f); clock(900)
+            }
+            draw("myday-settings", full(60, look), 1240, 2300) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
+            draw("today-line", full(60, look), 1240, 900)
+        }
+    }
+
     @Test
     fun corners() {
         assumeTrue(folder != null)
@@ -246,6 +290,7 @@ class Gallery {
                 val name = design.name.lowercase()
                 val model = model(100, Settings(theme = ThemeChoice.LIGHT, design = design))
                 for (n in 0..13) model.addText(listOf("sort the photos", "write to anna", "fix the bike 45 min", "pay the bill 5 min")[n % 4] + " $n")
+                model.change { it.copy(habits = listOf(Habit("h", "Read a chapter")), routine = listOf(RoutineStep("r", "Wash my face", Half.MORNING))) }
                 model.note = null
                 draw("change-$name-end", model, 1240, 1400) { _, save ->
                     clock(1200); save("change-$name-100")
@@ -297,6 +342,39 @@ class Gallery {
                 "$design painted here: $times\n$design without painting: $orders\n"
             }
             folder!!.resolve("frames.txt").toFile().writeText(report.joinToString(""))
+        }
+    }
+
+    /** The same for a busy My day, while habits are ticked and after that. */
+    @Test
+    fun myDayFrames() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            ImageComposeScene(1, 1).close() // Sets up the drawing that the scenes below need.
+            val report = Design.entries.map { design ->
+                val model = full(80, Settings(theme = ThemeChoice.DARK, design = design))
+                val frames = FrameRecomposer(Dispatchers.Unconfined) { }
+                val scene = CanvasLayersComposeScene(frames, Density(1f), size = IntSize(1240, 1400))
+                scene.setContent { App(model, computer) }
+                var now = 0L
+                fun frame(): Double {
+                    val start = System.nanoTime()
+                    frames.performFrame(now)
+                    scene.measureAndLayout()
+                    PictureRecorder().use { scene.draw(it.beginRecording(Rect.makeWH(1240f, 1400f)).asComposeCanvas()); it.finishRecordingAsPicture().close() }
+                    now += 16_000_000
+                    return (System.nanoTime() - start) / 1e6
+                }
+                frame()
+                for (type in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) scene.sendPointerEvent(type, Offset(851f, 40f))
+                repeat(150) { if (it % 15 == 0) model.tickHabit(model.state.habits[0], today); frame() }
+                val moving = List(60) { if (it % 15 == 0) model.tickHabit(model.state.habits[0], today); frame() }.sorted()
+                repeat(60) { frame() }
+                val calm = List(60) { frame() }.sorted()
+                scene.close(); frames.close()
+                "%s ticking: usual %.1f, slowest %.1f ms. calm: usual %.1f ms\n".format(design, moving[30], moving.last(), calm[30])
+            }
+            folder!!.resolve("myday-frames.txt").toFile().writeText(report.joinToString(""))
         }
     }
 

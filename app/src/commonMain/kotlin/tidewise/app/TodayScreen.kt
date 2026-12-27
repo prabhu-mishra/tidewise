@@ -66,6 +66,7 @@ import tidewise.core.levelOf
 import tidewise.core.missed
 import tidewise.core.plusDays
 import tidewise.core.readTask
+import tidewise.core.stillOpen
 import tidewise.core.suggestions
 import tidewise.core.timesThisWeek
 import kotlin.math.PI
@@ -90,7 +91,7 @@ private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: L
 @Composable
 fun TodayScreen(
     model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, height: Dp, side: Dp,
-    onEmpty: () -> Unit, onOpen: (Task) -> Unit, top: @Composable (Color) -> Unit,
+    onEmpty: () -> Unit, onOpen: (Task) -> Unit, onMyDay: () -> Unit, top: @Composable (Color) -> Unit,
 ) {
     val state = model.state
     val today = model.today
@@ -119,6 +120,8 @@ fun TodayScreen(
                         model.setEnergy(when (level) { Level.LOW -> 20; Level.MEDIUM -> 55; Level.HIGH -> 90 })
                     })
                 }
+                val open = state.stillOpen(today, now().time)
+                if (open != null) Action("My day: ${open.sentence()}", onMyDay, small = true)
                 CareRow(model, phase, now)
                 Washed(model)
                 QuickAdd(model, quickAdd, onEmpty)
@@ -285,11 +288,11 @@ private fun Seabed(modifier: Modifier) {
 }
 
 @Composable
-fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = null, onAdded: () -> Unit = {}) {
+fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = null, bare: Boolean = LocalWet.current, onAdded: () -> Unit = {}) {
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(text, model.today) { readTask(text, model.today, "preview") }
     fun add() { if (model.addText(text)) { text = ""; onAdded() } }
-    Column(if (LocalWet.current) Modifier else Modifier.material(Part.PANEL).padding(16.dp)) {
+    Column(if (bare) Modifier else Modifier.material(Part.PANEL).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(text, { text = it }, Modifier.weight(1f), hint = "What's on your mind? Try: dentist tue 9am", onDone = ::add, inner = Modifier.focusRequester(focus))
             Action("Add", ::add, Modifier.height(FIELD), enabled = found != null, weight = Weight.STRONG)

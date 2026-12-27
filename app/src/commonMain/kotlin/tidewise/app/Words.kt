@@ -9,11 +9,13 @@ import tidewise.core.CareSummary
 import tidewise.core.Design
 import tidewise.core.Effort
 import tidewise.core.Gift
+import tidewise.core.Half
 import tidewise.core.Island
 import tidewise.core.Level
 import tidewise.core.Mood
 import tidewise.core.Repeat
 import tidewise.core.RepeatKind
+import tidewise.core.StillOpen
 import tidewise.core.Task
 import tidewise.core.Voyage
 import tidewise.core.Water
@@ -103,6 +105,11 @@ fun Water.label(): String = when (this) {
     Water.GLOW -> "Night glow"
     Water.FOG -> "Fog"
 }
+
+fun StillOpen.sentence(): String = listOfNotNull(
+    when (habits) { 0 -> null; 1 -> "1 habit"; else -> "$habits habits" },
+    when (routine) { null -> null; Half.MORNING -> "your morning routine"; Half.EVENING -> "your evening routine" },
+).joinToString(" and ")
 
 /** For a reminder: "3 pm, in 10 minutes". */
 fun Task.startLabel(now: LocalDateTime): String {

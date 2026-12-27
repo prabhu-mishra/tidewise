@@ -3,6 +3,7 @@ package tidewise.app
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -29,8 +30,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import tidewise.core.Design
 
 enum class Weight { STRONG, PLAIN, QUIET }
 
@@ -42,10 +45,12 @@ fun Action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, ena
     Box(
         modifier.alpha(if (enabled) 1f else 0.45f)
             .clickable(null, touch(shape, if (weight == Weight.STRONG) colors.onPrimary else colors.primary), enabled, role = Role.Button, onClick = onClick)
-            .then(when (weight) {
-                Weight.STRONG -> Modifier.material(Part.STRONG, shape)
-                Weight.PLAIN -> Modifier.material(Part.CONTROL, shape)
-                Weight.QUIET -> Modifier
+            .then(when {
+                // A faded button of clay lies flat, without a shade that would be cut off.
+                !enabled && LocalDesign.current == Design.CLAY && weight != Weight.QUIET -> Modifier.background(if (weight == Weight.STRONG) colors.primary else LocalSea.current.card, shape)
+                weight == Weight.STRONG -> Modifier.material(Part.STRONG, shape)
+                weight == Weight.PLAIN -> Modifier.material(Part.CONTROL, shape)
+                else -> Modifier
             })
             .defaultMinSize(minHeight = if (small) 30.dp else 38.dp).padding(horizontal = if (small) 9.dp else if (weight == Weight.QUIET) 12.dp else 18.dp, vertical = if (small) 5.dp else 8.dp),
         contentAlignment = Alignment.Center,
@@ -72,7 +77,7 @@ private const val NOWHERE = -10_000f
 
 /** A choice of exactly one. The highlight slides to it. */
 @Composable
-fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, small: Boolean = false) {
+fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, small: Boolean = false, side: Dp = if (small) 11.dp else 16.dp) {
     val colors = MaterialTheme.colorScheme
     val still = LocalStill.current
     // As much rounder as it is smaller, so both edges run beside each other.
@@ -99,7 +104,7 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
             Box(
                 Modifier.onPlaced { spots[value] = it.positionInParent().x to it.size.width.toFloat() }
                     .selectable(value == selected, null, touch(shape, if (value == selected) colors.onPrimary else colors.primary), role = role) { onSelect(value) }
-                    .defaultMinSize(minHeight = if (small) 26.dp else 32.dp).padding(horizontal = if (small) 11.dp else 16.dp, vertical = if (small) 3.dp else 6.dp),
+                    .defaultMinSize(minHeight = if (small) 26.dp else 32.dp).padding(horizontal = side, vertical = if (small) 3.dp else 6.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(name, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
         }

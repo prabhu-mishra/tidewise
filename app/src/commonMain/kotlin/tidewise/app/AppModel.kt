@@ -9,18 +9,24 @@ import tidewise.core.Bottle
 import tidewise.core.DayCare
 import tidewise.core.Focus
 import tidewise.core.Gift
+import tidewise.core.Habit
 import tidewise.core.Mood
 import tidewise.core.ONE_MINUTE
 import tidewise.core.PlannerState
 import tidewise.core.Reminders
+import tidewise.core.RoutineStep
 import tidewise.core.Sleep
 import tidewise.core.Task
+import tidewise.core.Tracker
+import tidewise.core.Workout
 import tidewise.core.add
+import tidewise.core.bringMissed
 import tidewise.core.careOn
 import tidewise.core.changeCare
 import tidewise.core.dueReminders
 import tidewise.core.find
 import tidewise.core.finish
+import tidewise.core.habitOf
 import tidewise.core.keepToday
 import tidewise.core.moveTo
 import tidewise.core.openBottle
@@ -28,6 +34,7 @@ import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.remove
 import tidewise.core.removeBottle
+import tidewise.core.saveWorkout
 import tidewise.core.setEnergy
 import tidewise.core.skip
 import tidewise.core.startDay
@@ -35,7 +42,11 @@ import tidewise.core.suggestions
 import tidewise.core.takeOff
 import tidewise.core.throwBottle
 import tidewise.core.tideAfter
+import tidewise.core.toggleHabit
+import tidewise.core.toggleRoutine
 import tidewise.core.toggleStep
+import tidewise.core.toggleWorkout
+import tidewise.core.track
 import tidewise.core.unfinish
 import tidewise.core.update
 import tidewise.core.voyage
@@ -79,7 +90,27 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
         tideOffer = null
     }
 
-    private fun care(edit: (DayCare) -> DayCare) { state = state.changeCare(today, edit) }
+    /** The day My day shows. */
+    var day by mutableStateOf(today)
+
+    /** A small change that needs no word about it. */
+    fun change(edit: (PlannerState) -> PlannerState) { state = edit(state) }
+    fun changeWithUndo(text: String, edit: (PlannerState) -> PlannerState) = undoable(text, edit)
+
+    /** Something good was done. */
+    private fun cheer(done: Boolean) { if (done) { finished++; act(Pose.CHEER) } }
+
+    fun tickHabit(habit: Habit, date: LocalDate) { cheer(date !in habit.done); state = state.toggleHabit(habit.id, date, today) }
+    fun tickStep(step: RoutineStep, date: LocalDate) { cheer(date !in step.done); state = state.toggleRoutine(step.id, date, today) }
+    fun tickWorkout(workout: Workout) { if (!workout.done) act(Pose.STRETCH); state = state.toggleWorkout(workout.id, today) }
+    fun addWorkout(workout: Workout) { if (workout.done) act(Pose.STRETCH); state = state.saveWorkout(workout) }
+    fun track(tracker: Tracker, date: LocalDate, value: Int) { state = state.track(tracker.id, date, value, today) }
+    fun bringMissed() = undoable("They are on today now.") { it.bringMissed(today) }
+
+    fun careOn(date: LocalDate, edit: (DayCare) -> DayCare) { if (date <= today) state = state.changeCare(date, edit) }
+    fun sleptOn(date: LocalDate, sleep: Sleep?) = if (date == today) slept(sleep) else careOn(date) { it.copy(sleep = sleep) }
+
+    private fun care(edit: (DayCare) -> DayCare) = careOn(today, edit)
 
     fun drink(cups: Int) {
         care { it.copy(cups = it.cups + cups) }
@@ -150,6 +181,7 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
 
     fun dayIs(date: LocalDate) {
         if (date == today) return
+        if (day == today) day = date
         today = date
         tideOffer = null
         state = state.startDay(date)
@@ -221,7 +253,13 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
 
     fun remindLater(taskId: String, now: LocalDateTime) { reminders = reminders.snooze(taskId, now) }
 
-    fun finish(taskId: String) { state.find(taskId)?.takeIf { !it.done }?.let(::toggle) }
+    /** Done was pressed on a reminder, for a task or a habit. */
+    fun finish(taskId: String) {
+        state.habitOf(taskId)?.takeIf { today !in it.done }?.let { return tickHabit(it, today) }
+        finishTask(taskId)
+    }
+
+    private fun finishTask(taskId: String) { state.find(taskId)?.takeIf { !it.done }?.let(::toggle) }
 
     fun keepToday(task: Task) { state = state.keepToday(task.id, today) }
 

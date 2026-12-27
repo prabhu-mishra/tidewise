@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -75,7 +76,7 @@ fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> U
             .padding(start = 4.dp, end = if (waiting && wide) 8.dp else 12.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Row {
-            Tick(task, onToggle)
+            Tick(task.done, task.title, onToggle = onToggle)
             Column(Modifier.padding(top = 5.dp, bottom = 5.dp).weight(1f)) {
                 Title(task)
                 Text(if (waiting) "${minutesLabel(task.minutes)}, sank from today" else task.details(),
@@ -150,22 +151,22 @@ private fun Title(task: Task) {
 }
 
 @Composable
-private fun Tick(task: Task, onToggle: () -> Unit) {
+fun Tick(done: Boolean, name: String, enabled: Boolean = true, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val still = LocalStill.current
-    val fill by animateFloatAsState(if (task.done) 1f else 0f, if (still) snap() else spring(dampingRatio = 0.5f, stiffness = 480f))
-    val stroke by animateFloatAsState(if (task.done) 1f else 0f, if (still) snap() else tween(240, delayMillis = if (task.done) 70 else 0))
+    val fill by animateFloatAsState(if (done) 1f else 0f, if (still) snap() else spring(dampingRatio = 0.5f, stiffness = 480f))
+    val stroke by animateFloatAsState(if (done) 1f else 0f, if (still) snap() else tween(240, delayMillis = if (done) 70 else 0))
     val burst = remember { Animatable(1f) }
-    var was by remember { mutableStateOf(task.done) }
-    LaunchedEffect(task.done) {
-        val finished = task.done && !was
-        was = task.done
+    var was by remember { mutableStateOf(done) }
+    LaunchedEffect(done) {
+        val finished = done && !was
+        was = done
         if (finished && !still) { burst.snapTo(0f); burst.animateTo(1f, tween(520, easing = LinearOutSlowInEasing)) }
     }
     Box(
-        Modifier.size(40.dp)
-            .toggleable(task.done, null, touch(CircleShape), role = Role.Checkbox) { onToggle() }
-            .semantics { contentDescription = "Done: ${task.title}" },
+        Modifier.size(40.dp).alpha(if (enabled) 1f else 0.5f)
+            .toggleable(done, null, touch(CircleShape), enabled = enabled, role = Role.Checkbox) { onToggle() }
+            .semantics { contentDescription = "Done: $name" },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(20.dp)) {
