@@ -6,6 +6,8 @@ A calm desktop planner that follows your energy.
 
 Some days you have plenty of energy, some days you don't. Set your tide, and Tidewise keeps what matters today and suggests lighter days for the rest. Raise it again and everything comes back.
 
+<img src="docs/today.png" width="820" alt="Today in Tidewise: an otter in a paper boat on the sea, and below it each day as a deeper layer of water with its tasks">
+
 > **Status:** early development. Linux comes first. Other systems will follow.
 
 ## What it does
