@@ -36,7 +36,7 @@ class LinuxDesktopTest {
 
     @Before
     fun startBus() {
-        val started = try { ProcessBuilder("dbus-daemon", "--session", "--nofork", "--print-address").start() } catch (_: IOException) { null }
+        val started = try { ProcessBuilder("dbus-daemon", "--session", "--nofork", "--print-address", "--address=unix:path=$folder/bus").start() } catch (_: IOException) { null }
         assumeTrue("dbus-daemon is needed", started != null)
         daemon = started!!
         address = daemon.inputStream.bufferedReader().readLine()

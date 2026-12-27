@@ -4,9 +4,12 @@ set -eu
 cd "$(dirname "$0")/.."
 app=app/build/compose/binaries/main/app/tidewise/bin/tidewise
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 status=0
-TIDEWISE_DATA="$work/data" timeout 25 xvfb-run -a dbus-run-session -- "$app" > "$work/log" 2>&1 || status=$?
+dbus-daemon --session --nofork --address="unix:path=$work/bus" &
+bus=$!
+trap 'kill "$bus" 2>/dev/null; rm -rf "$work"' EXIT
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$work/bus" TIDEWISE_DATA="$work/data"
+timeout 25 xvfb-run -a "$app" > "$work/log" 2>&1 || status=$?
 cat "$work/log"
 # 124 means it was still open when the time was up, as it should be.
 [ "$status" = 124 ] || { echo "The app closed by itself ($status)"; exit 1; }
