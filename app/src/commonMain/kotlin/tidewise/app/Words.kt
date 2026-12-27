@@ -69,7 +69,7 @@ fun Task.reading(today: LocalDate): String = listOfNotNull(
 ).joinToString("  ·  ")
 
 fun Level.line(): String = when (this) {
-    Level.HIGH -> "High tide. There's room for all of it."
+    Level.HIGH -> "High tide. Room for everything."
     Level.MEDIUM -> "Half tide. What matters stays."
     Level.LOW -> "Low tide. A little is plenty."
 }
