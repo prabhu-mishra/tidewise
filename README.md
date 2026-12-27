@@ -1,3 +1,5 @@
+<img src="packaging/tidewise.svg" width="96" alt="">
+
 # Tidewise
 
 A calm desktop planner that follows your energy.
@@ -12,6 +14,22 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Keeps timed tasks where they are, so appointments stay put
 - Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
 - Works offline, with no account and no tracking
+
+## Install on Linux
+
+For 64-bit Intel and AMD computers. It needs no administrator rights and no Java.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/prabhu-mishra/tidewise/main/install.sh | sh
+```
+
+Run it again to update. To remove Tidewise and keep your tasks:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/prabhu-mishra/tidewise/main/install.sh | sh -s -- --uninstall
+```
+
+Your tasks are in `~/.local/share/tidewise`.
 
 ## Build from source
 
