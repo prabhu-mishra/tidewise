@@ -1,88 +1,151 @@
 package tidewise.app
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tidewise.core.Task
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
-/** [waiting] marks a task from today that is only suggested for this day. */
+/** [waiting] marks a task from today that is only suggested for this day. A [fresh] card grows into place. */
 @Composable
-fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onKeep: () -> Unit) {
+fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onKeep: () -> Unit, fresh: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onOpen,
-        shape = MaterialTheme.shapes.medium,
-        color = when {
-            waiting -> colors.surfaceContainer
-            task.important && !task.done -> colors.primaryContainer
-            else -> colors.surfaceContainerHigh
-        },
-        border = if (waiting) BorderStroke(1.5.dp, colors.primary) else null,
-        modifier = Modifier.fillMaxWidth(),
+    val shape = MaterialTheme.shapes.medium
+    val still = LocalStill.current
+    val grown = remember { Animatable(if (fresh && !still) 0f else 1f) }
+    LaunchedEffect(Unit) { grown.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
+
+    Column(
+        Modifier.fillMaxWidth()
+            .graphicsLayer {
+                val size = 0.86f + 0.14f * grown.value
+                scaleX = size; scaleY = size; alpha = (grown.value * 2).coerceIn(0f, 1f)
+            }
+            .clickable(null, touch(shape), onClick = onOpen)
+            .then(when {
+                // Solid, because it glides over the others on its way down.
+                task.done -> Modifier.background(colors.surfaceContainer, shape)
+                waiting -> Modifier.border(1.5.dp, colors.primary, shape)
+                task.important -> Modifier.background(colors.primaryContainer, shape)
+                else -> Modifier.background(LocalSea.current.card, shape)
+            })
+            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Row(Modifier.padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
+        Row {
             Tick(task, onToggle)
             Column(Modifier.padding(top = 5.dp, bottom = 5.dp).weight(1f)) {
-                Text(
-                    task.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
-                    textDecoration = TextDecoration.LineThrough.takeIf { task.done },
-                    color = if (task.done) colors.onSurfaceVariant else colors.onSurface,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
-                Text(if (waiting) "from today · ${minutesLabel(task.minutes)}" else task.details(),
+                Title(task)
+                Text(if (waiting) "from today, ${minutesLabel(task.minutes)}" else task.details(),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                if (waiting) TextButton(onKeep, Modifier.heightIn(min = 32.dp), contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
-                    Text("Keep today")
-                }
             }
         }
+        if (waiting) Action("Keep today", onKeep, Modifier.align(Alignment.End).padding(bottom = 4.dp), small = true)
     }
+}
+
+/** The line through a finished title is drawn from left to right, one row of text after another. */
+@Composable
+private fun Title(task: Task) {
+    val colors = MaterialTheme.colorScheme
+    val line by animateFloatAsState(if (task.done) 1f else 0f, if (LocalStill.current) snap() else tween(360, delayMillis = if (task.done) 90 else 0))
+    var text by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        task.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+        color = if (task.done) colors.onSurfaceVariant else colors.onSurface,
+        maxLines = 3, overflow = TextOverflow.Ellipsis, onTextLayout = { text = it },
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            val rows = text ?: return@drawWithContent
+            var left = line * (0 until rows.lineCount).sumOf { rows.getLineRight(it).toDouble() }.toFloat()
+            for (row in 0 until rows.lineCount) {
+                if (left <= 0f) break
+                val y = (rows.getLineTop(row) + rows.getLineBottom(row)) / 2 + 1.dp.toPx()
+                drawLine(colors.onSurfaceVariant, Offset(0f, y), Offset(minOf(left, rows.getLineRight(row)), y), 1.6.dp.toPx(), StrokeCap.Round)
+                left -= rows.getLineRight(row)
+            }
+        },
+    )
 }
 
 @Composable
 private fun Tick(task: Task, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val still = LocalStill.current
+    val fill by animateFloatAsState(if (task.done) 1f else 0f, if (still) snap() else spring(dampingRatio = 0.5f, stiffness = 480f))
+    val stroke by animateFloatAsState(if (task.done) 1f else 0f, if (still) snap() else tween(240, delayMillis = if (task.done) 70 else 0))
+    val burst = remember { Animatable(1f) }
+    var was by remember { mutableStateOf(task.done) }
+    LaunchedEffect(task.done) {
+        val finished = task.done && !was
+        was = task.done
+        if (finished && !still) { burst.snapTo(0f); burst.animateTo(1f, tween(520, easing = LinearOutSlowInEasing)) }
+    }
     Box(
-        Modifier.size(40.dp).clip(CircleShape)
-            .toggleable(task.done, role = Role.Checkbox) { onToggle() }
+        Modifier.size(40.dp)
+            .toggleable(task.done, null, touch(CircleShape), role = Role.Checkbox) { onToggle() }
             .semantics { contentDescription = "Done: ${task.title}" },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(20.dp)) {
-            if (task.done) {
-                drawCircle(colors.primary)
-                val line = 2.2.dp.toPx()
-                val turn = Offset(size.width * .44f, size.height * .67f)
-                drawLine(colors.onPrimary, Offset(size.width * .29f, size.height * .52f), turn, line, StrokeCap.Round)
-                drawLine(colors.onPrimary, turn, Offset(size.width * .71f, size.height * .36f), line, StrokeCap.Round)
-            } else drawCircle(colors.outline, radius = size.width / 2 - 1.dp.toPx(), style = Stroke(1.8.dp.toPx()))
+            if (fill < 1f) drawCircle(colors.outline, radius = size.width / 2 - 1.dp.toPx(), style = Stroke(1.8.dp.toPx()))
+            if (fill > 0f) drawCircle(colors.primary, radius = size.width / 2 * fill)
+            if (stroke > 0f) check(stroke) { from, to -> drawLine(colors.onPrimary, from, to, 2.2.dp.toPx(), StrokeCap.Round) }
+            if (burst.value < 1f) repeat(7) { n ->
+                val angle = 2 * PI.toFloat() * n / 7 - 0.4f
+                val away = size.width * (0.5f + 0.62f * burst.value)
+                val fall = 7.dp.toPx() * burst.value * burst.value
+                drawCircle(colors.primary, (if (n % 2 == 0) 2.6f else 1.8f).dp.toPx() * (1 - burst.value * 0.7f),
+                    Offset(center.x + cos(angle) * away, center.y + sin(angle) * away + fall))
+            }
         }
     }
+}
+
+/** Draws the first [part] of a tick mark. */
+private fun DrawScope.check(part: Float, line: (Offset, Offset) -> Unit) {
+    val start = Offset(size.width * .29f, size.height * .52f)
+    val turn = Offset(size.width * .44f, size.height * .67f)
+    val end = Offset(size.width * .71f, size.height * .36f)
+    line(start, start + (turn - start) * (part / 0.35f).coerceAtMost(1f))
+    if (part > 0.35f) line(turn, turn + (end - turn) * ((part - 0.35f) / 0.65f).coerceAtMost(1f))
 }

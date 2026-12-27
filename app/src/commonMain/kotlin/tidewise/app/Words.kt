@@ -9,6 +9,7 @@ import tidewise.core.Level
 import tidewise.core.Repeat
 import tidewise.core.RepeatKind
 import tidewise.core.Task
+import tidewise.core.Water
 import tidewise.core.plusDays
 
 val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -60,16 +61,24 @@ fun Task.details(): String = listOfNotNull(
     repeat?.label(),
     "stays put".takeIf { fixed && time == null },
     "can move".takeIf { !fixed && time != null },
-).joinToString(" · ")
+).joinToString(", ")
 
 /** How quick add understood a line. */
 fun Task.reading(today: LocalDate): String = listOfNotNull(
     date.label(today), time?.let { "${it.label()}, stays put" }, minutesLabel(minutes),
     "${effort.label()} effort", "important".takeIf { important }, repeat?.label(),
-).joinToString("  ·  ")
+).joinToString(", ")
 
 fun Level.line(): String = when (this) {
     Level.HIGH -> "High tide. Room for everything."
     Level.MEDIUM -> "Half tide. What matters stays."
     Level.LOW -> "Low tide. A little is plenty."
+}
+
+fun Water.label(): String = when (this) {
+    Water.LAGOON -> "Lagoon"
+    Water.KELP -> "Kelp forest"
+    Water.SALT -> "Salt lake"
+    Water.GLOW -> "Night glow"
+    Water.FOG -> "Fog"
 }

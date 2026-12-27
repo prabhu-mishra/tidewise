@@ -1,26 +1,36 @@
 package tidewise.app
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tidewise.core.ThemeChoice
+import tidewise.core.Water
 
 /** What only the operating system can do. */
 interface Backups {
@@ -29,27 +39,22 @@ interface Backups {
     fun import()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(model: AppModel, backups: Backups) {
+fun SettingsScreen(model: AppModel, backups: Backups, dark: Boolean) {
     val settings = model.state.settings
-    Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
         Panel("Look") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(ThemeChoice.SYSTEM to "Match system", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark").forEach { (choice, name) ->
-                    FilterChip(settings.theme == choice, { model.settings { it.copy(theme = choice) } }, { Text(name) })
-                }
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Water.entries.forEach { water -> Swatch(water, settings.water == water, dark) { model.settings { it.copy(water = water) } } }
             }
-            Row(
-                Modifier.fillMaxWidth().toggleable(settings.reducedMotion, role = Role.Switch) { on -> model.settings { it.copy(reducedMotion = on) } },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Reduce motion")
-                    Text("Stops the water and the gliding cards.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(settings.reducedMotion, onCheckedChange = null)
-            }
+            Segments(
+                listOf(ThemeChoice.SYSTEM to "Match system", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark"),
+                settings.theme, { choice -> model.settings { it.copy(theme = choice) } },
+            )
+            Option("Glass", "Frosted panels with the sea behind them.", settings.glass) { on -> model.settings { it.copy(glass = on) } }
+            Option("Reduce motion", "Stops the water, the rings and the gliding cards.", settings.reducedMotion) { on -> model.settings { it.copy(reducedMotion = on) } }
         }
         Panel("How much fits in a day") {
             Budget("Half tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
@@ -59,20 +64,52 @@ fun SettingsScreen(model: AppModel, backups: Backups) {
         Panel("Your data") {
             Text("Everything stays on this computer, in ${backups.place}.", style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(backups::export) { Text("Save a backup") }
-                OutlinedButton(backups::import) { Text("Open a backup") }
+                Action("Save a backup", backups::export)
+                Action("Open a backup", backups::import)
             }
+            Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+4 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+4 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** A small pool showing the theme's low, middle and high water. */
+@Composable
+private fun Swatch(water: Water, on: Boolean, dark: Boolean, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.medium
+    val looks = remember(water, dark) { listOf(100f, 50f, 0f).map { lookFor(water, it, dark) } }
+    Column(
+        Modifier.selectable(on, null, touch(shape), role = Role.RadioButton, onClick = onClick).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Canvas(
+            Modifier.size(112.dp, 72.dp).clip(shape)
+                .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, shape),
+        ) {
+            drawRect(looks.first().scheme.background)
+            looks.forEachIndexed { i, look -> wave(size.height * (0.26f + 0.25f * i), 4.dp.toPx(), 1.2f * i, look.scheme.primary) }
+        }
+        Text(water.label(), style = MaterialTheme.typography.bodySmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+@Composable
+private fun Option(name: String, help: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, null, touch(MaterialTheme.shapes.small), role = Role.Switch, onValueChange = onChange).padding(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(name)
+        Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Switch(on, onCheckedChange = null)
 }
 
 @Composable
 private fun Budget(name: String, minutes: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f))
-        OutlinedButton({ onChange(minutes - 15) }, Modifier.semantics { contentDescription = "$name: less" }, enabled = minutes > 15) { Text("−") }
+        Action("−", { onChange(minutes - 15) }, Modifier.semantics { contentDescription = "$name: less" }, enabled = minutes > 15)
         Text(minutesLabel(minutes), Modifier.width(96.dp), textAlign = TextAlign.Center)
-        OutlinedButton({ onChange(minutes + 15) }, Modifier.semantics { contentDescription = "$name: more" }, enabled = minutes < 600) { Text("+") }
+        Action("+", { onChange(minutes + 15) }, Modifier.semantics { contentDescription = "$name: more" }, enabled = minutes < 600)
     }
 }

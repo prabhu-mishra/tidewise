@@ -12,20 +12,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import tidewise.core.Water
 import tidewise.core.patterns
 
+private val LocalWater = staticCompositionLocalOf { Water.LAGOON }
+
 @Composable
-fun PatternsScreen(model: AppModel, dark: Boolean) {
+fun PatternsScreen(model: AppModel, dark: Boolean) = CompositionLocalProvider(LocalWater provides model.state.settings.water) {
     val found = remember(model.state.energy, model.today) { model.state.patterns(model.today) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
@@ -73,20 +77,18 @@ fun PatternsScreen(model: AppModel, dark: Boolean) {
                 }
             }
         }
-        Text("Low days are part of the plan. They never count against you.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Low days are part of the plan. They never count against you.")
     }
 }
 
 @Composable
 private fun Water(value: Int, dark: Boolean) =
-    Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceAtLeast(4) / 100f).background(tideColors(value.toFloat(), dark).primary))
+    Box(Modifier.fillMaxWidth().fillMaxHeight(value.coerceAtLeast(4) / 100f).background(lookFor(LocalWater.current, value.toFloat(), dark).scheme.primary))
 
 @Composable
 fun Panel(title: String, content: @Composable () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
+    Column(Modifier.fillMaxWidth().glass().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
     }
 }

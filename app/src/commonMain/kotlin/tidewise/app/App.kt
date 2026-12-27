@@ -1,8 +1,10 @@
 package tidewise.app
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,13 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,14 +36,35 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tidewise.core.Task
 import tidewise.core.ThemeChoice
+import tidewise.core.Water
 import tidewise.core.newId
 
 enum class Screen(val title: String, val key: Key) {
     TODAY("Today", Key.One), WEEK("Week", Key.Two), PATTERNS("Patterns", Key.Three), SETTINGS("Settings", Key.Four)
+}
+
+private data class Change(val from: Pair<Water, Boolean>, val to: Pair<Water, Boolean>, val part: Float)
+
+/** The current colours, blending when the theme changes. */
+@Composable
+private fun rememberLook(water: Water, dark: Boolean, energy: Float, still: Boolean): Look {
+    val target = water to dark
+    var change by remember { mutableStateOf(Change(target, target, 1f)) }
+    LaunchedEffect(target) {
+        val from = change.to
+        if (from == target) return@LaunchedEffect
+        if (still) change = Change(target, target, 1f)
+        else Animatable(0f).animateTo(1f, tween(420)) { change = Change(from, target, value) }
+    }
+    val (from, to, part) = change
+    val now = lookFor(to.first, energy, to.second)
+    return if (part >= 1f) now else blend(lookFor(from.first, energy, from.second), now, part)
 }
 
 @Composable
@@ -62,7 +84,10 @@ fun App(model: AppModel, backups: Backups) {
     )
     LaunchedEffect(addNow) { if (addNow > 0) quickAdd.requestFocus() }
 
-    TideTheme(energy, dark) {
+    LaunchedEffect(model.settling) {
+        if (model.settling.isNotEmpty()) { delay(750); model.settle() }
+    }
+    TideTheme(rememberLook(settings.water, dark, energy, settings.reducedMotion), settings.reducedMotion) {
         Surface(
             Modifier.fillMaxSize().onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
@@ -76,21 +101,21 @@ fun App(model: AppModel, backups: Backups) {
             },
             color = MaterialTheme.colorScheme.background,
         ) {
-            Box {
+            Sea(energy, settings.glass) {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 32.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(Modifier.widthIn(max = 1480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                            Screen.entries.forEach { FilterChip(screen == it, { screen = it }, { Text(it.title) }) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Segments(Screen.entries.map { it to it.title }, screen, { screen = it }, role = Role.Tab)
                         }
                         when (screen) {
                             Screen.TODAY -> TodayScreen(model, energy, quickAdd) { editing = it to false }
                             Screen.WEEK -> WeekScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                             Screen.PATTERNS -> PatternsScreen(model, dark)
-                            Screen.SETTINGS -> SettingsScreen(model, backups)
+                            Screen.SETTINGS -> SettingsScreen(model, backups, dark)
                         }
                     }
                 }
@@ -98,9 +123,13 @@ fun App(model: AppModel, backups: Backups) {
                     LaunchedEffect(note) { delay(8000); if (model.note === note) model.note = null }
                     Snackbar(
                         Modifier.align(Alignment.BottomCenter).padding(20.dp).widthIn(max = 560.dp),
-                        action = { TextButton({ if (note.before != null) model.undo() else model.note = null }) {
-                            Text(if (note.before != null) "Undo" else "OK", color = MaterialTheme.colorScheme.inversePrimary)
-                        } },
+                        action = {
+                            val undo = note.before != null
+                            Text(if (undo) "Undo" else "OK", color = MaterialTheme.colorScheme.inversePrimary, style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.clickable(null, touch(CircleShape, MaterialTheme.colorScheme.inversePrimary), role = Role.Button) {
+                                    if (undo) model.undo() else model.note = null
+                                }.padding(horizontal = 16.dp, vertical = 10.dp))
+                        },
                     ) { Text(note.text) }
                 }
             }

@@ -4,9 +4,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
@@ -16,6 +14,7 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlinx.datetime.LocalDate
 import tidewise.core.Task
 
@@ -43,14 +42,12 @@ fun Board(
     card: @Composable (Column, Task) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val panel = MaterialTheme.colorScheme.surfaceContainer
-    val shape = MaterialTheme.shapes.large
     LookaheadScope {
         val scope = this
         Layout(
             modifier = modifier,
             content = {
-                columns.forEachIndexed { i, _ -> Box(Modifier.layoutId(Slot.Panel(i)).background(panel, shape)) }
+                columns.forEachIndexed { i, _ -> Box(Modifier.layoutId(Slot.Panel(i)).glass()) }
                 columns.forEachIndexed { i, column ->
                     key("header", i) { Box(Modifier.layoutId(Slot.Header(i))) { header(column) } }
                     column.tasks.forEach { task ->
@@ -58,7 +55,7 @@ fun Board(
                             val glide = if (gliding) Modifier.animateBounds(scope, boundsTransform = { _, _ ->
                                 spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
                             }) else Modifier
-                            Box(Modifier.layoutId(Slot.Card(i)).then(glide), propagateMinConstraints = true) { card(column, task) }
+                            Box(Modifier.layoutId(Slot.Card(i)).zIndex(if (task.done) 1f else 0f).then(glide), propagateMinConstraints = true) { card(column, task) }
                         }
                     }
                     key("footer", i) { Box(Modifier.layoutId(Slot.Footer(i)), propagateMinConstraints = true) { footer(column) } }

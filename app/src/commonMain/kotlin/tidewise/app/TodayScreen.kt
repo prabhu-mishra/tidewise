@@ -12,13 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,13 +36,14 @@ import tidewise.core.missed
 import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.suggestions
+import kotlin.math.roundToInt
 
-private val inDayOrder = compareBy<Task>({ it.done }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
+private fun inDayOrder(settling: Set<String>) = compareBy<Task>({ it.done && it.id !in settling }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
 
 /** The tasks shown on each day, with suggested moves applied. */
-private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: List<LocalDate>): List<Column> {
+private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: List<LocalDate>, settling: Set<String>): List<Column> {
     val byDay = tasks.groupBy { moves[it.id] ?: it.date }
-    return days.map { Column(it, byDay[it].orEmpty().sortedWith(inDayOrder)) }
+    return days.map { Column(it, byDay[it].orEmpty().sortedWith(inDayOrder(settling))) }
 }
 
 @Composable
@@ -54,7 +52,7 @@ fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, o
     val today = model.today
     val energy = state.energyOn(today)
     val moves = remember(state.tasks, state.settings, levelOf(energy), today) { state.suggestions(today) }
-    val columns = remember(state.tasks, moves, today) { columnsFor(state.tasks, moves, (0..4).map(today::plusDays)) }
+    val columns = remember(state.tasks, moves, today, model.settling) { columnsFor(state.tasks, moves, (0..4).map(today::plusDays), model.settling) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Tide(model, shownEnergy, energy)
@@ -76,25 +74,22 @@ fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, o
             footer = { column -> if (column.date == today) TodayEnd(column.tasks, levelOf(energy)) },
             card = { column, task ->
                 TaskCard(task, waiting = task.id in moves && column.date != today,
-                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) })
+                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id)
             },
         )
     }
 }
 
 @Composable
-private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val moving = !model.state.settings.reducedMotion
+private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraints(Modifier.fillMaxWidth().glass().padding(20.dp)) {
     val words: @Composable ColumnScope.() -> Unit = {
-        Text("$energy%", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
+        Text("${shown.roundToInt()}%", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
         Text(levelOf(energy).line(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.heightIn(min = 48.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Low" to 15, "Half" to 50, "High" to 100).forEach { (name, value) ->
-                FilterChip(selected = levelOf(energy) == levelOf(value), onClick = { model.setEnergy(value) }, label = { Text(name) })
-            }
-        }
+        Segments(listOf(Level.LOW to "Low", Level.MEDIUM to "Half", Level.HIGH to "High"), levelOf(energy), { level ->
+            model.setEnergy(when (level) { Level.LOW -> 15; Level.MEDIUM -> 50; Level.HIGH -> 100 })
+        })
     }
-    val pool: @Composable (Modifier) -> Unit = { TideControl(shown, energy, moving, model::setEnergy, it.height(190.dp)) }
+    val pool: @Composable (Modifier) -> Unit = { TideControl(shown, energy, model.finished, model.added, model::setEnergy, it.height(190.dp)) }
     if (maxWidth > 640.dp) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(236.dp), content = words)
         pool(Modifier.weight(1f))
@@ -109,23 +104,24 @@ private fun QuickAdd(model: AppModel, focus: FocusRequester) {
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(text, model.today) { readTask(text, model.today, "preview") }
     fun add() { if (model.addText(text)) text = "" }
-    Column {
+    Column(Modifier.glass().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,
                 placeholder = { Text("What's on your mind? Try: dentist tue 9am") },
                 shape = MaterialTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = LocalSea.current.card, focusedContainerColor = LocalSea.current.card),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
                 modifier = Modifier.weight(1f).focusRequester(focus),
             )
-            Button(onClick = ::add, enabled = found != null, shape = MaterialTheme.shapes.medium, modifier = Modifier.height(56.dp)) { Text("Add") }
+            Action("Add", ::add, Modifier.height(48.dp), enabled = found != null, weight = Weight.STRONG)
         }
         Text(
             when {
                 text.isBlank() -> "Days, times, lengths and repeats are picked up for you."
                 found == null -> "Add a few words to say what it is."
-                else -> "${found.title}  →  ${found.reading(model.today)}"
+                else -> "${found.title}: ${found.reading(model.today)}"
             },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, top = 6.dp),
@@ -135,28 +131,26 @@ private fun QuickAdd(model: AppModel, focus: FocusRequester) {
 
 @Composable
 private fun Missed(tasks: List<Task>, model: AppModel, onOpen: (Task) -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().glass().padding(horizontal = 20.dp, vertical = 14.dp)) {
             Text("Missed", style = MaterialTheme.typography.titleMedium)
             tasks.forEach { task ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${task.title}, ${task.date.label(model.today)}${task.time?.let { " at ${it.label()}" }.orEmpty()}", Modifier.weight(1f))
-                    TextButton({ model.toggle(task) }) { Text("It's done") }
-                    TextButton({ model.reschedule(task) }) { Text("Today") }
-                    TextButton({ onOpen(task) }) { Text("Another day") }
+                    Action("It's done", { model.toggle(task) }, weight = Weight.QUIET)
+                    Action("Today", { model.reschedule(task) }, weight = Weight.QUIET)
+                    Action("Another day", { onOpen(task) }, weight = Weight.QUIET)
                 }
             }
-        }
     }
 }
 
 @Composable
 fun DayHeader(column: Column, today: LocalDate) {
     val left = column.tasks.filter { !it.done }.sumOf { it.minutes }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
         Text(if (column.date == today) "Today" else column.date.weekday().take(3) + " " + column.date.day,
-            style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (left > 0) Text(minutesLabel(left), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).alignByBaseline())
+        if (left > 0) Text(minutesLabel(left), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -180,25 +174,25 @@ fun WeekScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Un
     val moves = remember(state, today) { state.suggestions(today) }
     val first = today.plusDays(week * 7)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (week == 0) "The next seven days" else "${first.short()} to ${first.plusDays(6).short()}",
                 style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            TextButton({ week-- }) { Text("Earlier") }
-            if (week != 0) TextButton({ week = 0 }) { Text("Now") }
-            TextButton({ week++ }) { Text("Later") }
+            Action("Earlier", { week-- })
+            if (week != 0) Action("Now", { week = 0 })
+            Action("Later", { week++ })
         }
         Board(
-            columns = columnsFor(state.tasks, moves, (0..6).map(first::plusDays)),
+            columns = columnsFor(state.tasks, moves, (0..6).map(first::plusDays), model.settling),
             rows = { width ->
                 val perRow = when { width >= 1150 -> 7; width >= 760 -> 4; width >= 480 -> 2; else -> 1 }
                 (0..6).chunked(perRow).map { row -> row.map { it to 1f } }
             },
             gliding = !state.settings.reducedMotion,
             header = { DayHeader(it, today) },
-            footer = { column -> TextButton({ onAdd(column.date) }) { Text("Add") } },
+            footer = { column -> Action("Add", { onAdd(column.date) }, weight = Weight.QUIET) },
             card = { column, task ->
                 TaskCard(task, waiting = task.id in moves && column.date != today,
-                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) })
+                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id)
             },
         )
     }

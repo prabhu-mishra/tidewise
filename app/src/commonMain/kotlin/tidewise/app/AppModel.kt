@@ -31,6 +31,22 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
         private set
     var note by mutableStateOf(notice?.let { Note(it) })
 
+    /** Counts that go up when something worth showing happens. */
+    var finished by mutableStateOf(0)
+        private set
+    var added by mutableStateOf(0)
+        private set
+    var newest by mutableStateOf<String?>(null)
+        private set
+
+    /** Just finished. They stay where they are for a moment, so the tick can be seen. */
+    var settling by mutableStateOf(emptySet<String>())
+        private set
+
+    fun settle() { settling = emptySet() }
+
+    private fun showNew(id: String) { newest = id; added++ }
+
     fun dayIs(date: LocalDate) {
         if (date == today) return
         today = date
@@ -47,6 +63,7 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
 
     fun add(task: Task) {
         state = state.add(task)
+        showNew(task.id)
         val shown = state.suggestions(today)[task.id]
         note = when {
             shown != null -> Note("It's a lighter day, so this waits until ${shown.label(today)}.")
@@ -56,10 +73,15 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
     }
 
     fun toggle(task: Task) {
+        if (!task.done) finished++
+        settling = if (task.done || state.settings.reducedMotion) settling - task.id else settling + task.id
         state = if (task.done) state.unfinish(task.id) else state.finish(task.id, today)
     }
 
-    fun save(task: Task) { state = if (state.find(task.id) == null) state.add(task) else state.update(task) }
+    fun save(task: Task) {
+        if (state.find(task.id) == null) add(task) else state = state.update(task)
+    }
+
     fun keepToday(task: Task) { state = state.keepToday(task.id, today) }
 
     fun delete(task: Task) = undoable("\"${task.title}\" was deleted.") { it.remove(task.id) }

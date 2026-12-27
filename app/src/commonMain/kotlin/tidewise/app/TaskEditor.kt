@@ -12,14 +12,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -102,40 +99,40 @@ fun TaskEditor(task: Task, isNew: Boolean, today: LocalDate, onSave: (Task) -> U
                         singleLine = true, isError = minutes == null, supportingText = { Text("5 to 600") })
                 }
                 Choice("Effort") {
-                    Effort.entries.forEach { FilterChip(effort == it, { effort = it }, { Text(it.label()) }) }
+                    Effort.entries.forEach { Pill(it.label(), effort == it, { effort = it }) }
                 }
                 Choice("Repeat") {
                     val on = date ?: today
                     val kinds = listOf(null to "never", RepeatKind.DAILY to "daily", RepeatKind.WEEKLY to "weekly", RepeatKind.MONTHLY to "monthly")
                     kinds.forEach { (kind, name) ->
-                        FilterChip(repeat?.kind == kind, {
+                        Pill(name, repeat?.kind == kind, {
                             repeat = when (kind) {
                                 null -> null
                                 RepeatKind.DAILY -> Repeat.Daily
                                 RepeatKind.WEEKLY -> Repeat.weekly(on.dayOfWeek.isoDayNumber)
                                 RepeatKind.MONTHLY -> Repeat.monthly(on.day)
                             }
-                        }, { Text(name) })
+                        })
                     }
                 }
                 repeat?.takeIf { it.kind == RepeatKind.WEEKLY }?.let { rule ->
                     Choice("On") {
                         (1..7).forEach { day ->
-                            FilterChip(day in rule.weekdays, {
+                            Pill(DAY_NAMES[day - 1].take(3), day in rule.weekdays, {
                                 val days = if (day in rule.weekdays) rule.weekdays - day else rule.weekdays + day
                                 if (days.isNotEmpty()) repeat = rule.copy(weekdays = days)
-                            }, { Text(DAY_NAMES[day - 1].take(3)) })
+                            })
                         }
                     }
                 }
                 Mark("Important", "Chosen first on a lighter day", important) { important = it }
                 Mark("Stays put", "Never moved, like an appointment", fixed) { fixed = it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!isNew) TextButton(onDelete) { Text("Delete") }
-                    if (!isNew && task.repeat != null && !task.done) TextButton(onSkip) { Text("Skip this time") }
+                    if (!isNew) Action("Delete", onDelete, weight = Weight.QUIET)
+                    if (!isNew && task.repeat != null && !task.done) Action("Skip this time", onSkip, weight = Weight.QUIET)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClose) { Text("Cancel") }
-                    Button(::save, enabled = ready) { Text("Save") }
+                    Action("Cancel", onClose, weight = Weight.QUIET)
+                    Action("Save", ::save, enabled = ready, weight = Weight.STRONG)
                 }
             }
         }
@@ -151,7 +148,7 @@ private fun Choice(name: String, chips: @Composable () -> Unit) = Column {
 
 @Composable
 private fun Mark(name: String, help: String, on: Boolean, onChange: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().toggleable(on, null, touch(MaterialTheme.shapes.small), role = Role.Checkbox, onValueChange = onChange).padding(6.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Checkbox(on, onCheckedChange = null)
         Column {

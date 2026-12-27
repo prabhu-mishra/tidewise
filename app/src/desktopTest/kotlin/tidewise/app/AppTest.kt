@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.swipe
 import kotlinx.datetime.LocalDate
 import tidewise.core.PlannerState
 import tidewise.core.Settings
+import tidewise.core.Water
 import tidewise.core.add
 import tidewise.core.plusDays
 import tidewise.core.readTask
@@ -39,8 +41,8 @@ class AppTest {
         override fun import() = Unit
     }
 
-    private fun start(vararg lines: String, check: ComposeUiTest.(AppModel) -> Unit) = runComposeUiTest {
-        val empty = PlannerState(lastDay = today, settings = Settings(reducedMotion = true))
+    private fun start(vararg lines: String, still: Boolean = true, check: ComposeUiTest.(AppModel) -> Unit) = runComposeUiTest {
+        val empty = PlannerState(lastDay = today, settings = Settings(reducedMotion = still))
         val model = AppModel(lines.foldIndexed(empty) { i, state, line -> state.add(readTask(line, today, "t$i")!!) }, today)
         setContent { App(model, backups) }
         check(model)
@@ -51,7 +53,7 @@ class AppTest {
         onNodeWithText("Add").assertIsNotEnabled()
         val field = onNode(hasSetTextAction())
         field.performTextInput("dentist tue 9am")
-        onNodeWithText("Dentist  →  Tue 29 Dec  ·  9 am, stays put", substring = true).assertExists()
+        onNodeWithText("Dentist: Tue 29 Dec, 9 am, stays put", substring = true).assertExists()
         field.performImeAction()
         assertEquals(listOf("Dentist"), model.state.tasks.map { it.title })
         onNodeWithText("Dentist").assertExists()
@@ -114,5 +116,28 @@ class AppTest {
         onNodeWithText("Set your tide for a week and a pattern shows up here.").assertExists()
         onNodeWithText("Settings").performClick()
         onNodeWithText("How much fits in a day").assertExists()
+    }
+
+    @Test
+    fun aFinishedTaskStaysPutWhileItsTickIsDrawn() = start("call mum !", "sweep", still = false) { model ->
+        mainClock.autoAdvance = false
+        fun top(title: String) = onNodeWithText(title).getUnclippedBoundsInRoot().top
+        mainClock.advanceTimeBy(1000)
+        val before = top("Call mum")
+        onNodeWithContentDescription("Done: Call mum").performClick()
+        mainClock.advanceTimeBy(400)
+        assertEquals(setOf("t0"), model.settling)
+        assertTrue(top("Call mum") < top("Sweep"))
+        mainClock.advanceTimeBy(2500)
+        assertTrue(model.settling.isEmpty())
+        assertTrue(top("Call mum") > before && top("Call mum") > top("Sweep"))
+    }
+
+    @Test
+    fun themeAndGlassCanBeChosen() = start { model ->
+        onNodeWithText("Settings").performClick()
+        onNodeWithText("Kelp forest").performClick()
+        onNodeWithText("Glass").performClick()
+        assertEquals(Water.KELP to false, model.state.settings.run { water to glass })
     }
 }

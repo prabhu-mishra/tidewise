@@ -1,55 +1,106 @@
 package tidewise.app
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import tidewise.core.Water
 
-/** Violet at low tide, coral in the middle, teal when high. */
-private fun tideColor(energy: Float, low: Color, middle: Color, high: Color): Color {
-    val level = (energy / 100f).coerceIn(0f, 1f)
-    return if (level < 0.5f) lerp(low, middle, level * 2) else lerp(middle, high, level * 2 - 1)
+/** A base colour, and one accent each for low, middle and high tide. */
+private class Palette(val base: Color, val low: Color, val middle: Color, val high: Color) {
+    /** Each level keeps its own clear colour. They blend only just before the next level starts. */
+    fun accent(energy: Float): Color =
+        if (energy < 50f) lerp(low, middle, ((energy - 27f) / 8f).coerceIn(0f, 1f)) else lerp(middle, high, ((energy - 62f) / 8f).coerceIn(0f, 1f))
 }
 
-fun tideColors(energy: Float, dark: Boolean): ColorScheme = if (dark) {
-    val accent = tideColor(energy, Color(0xFFB9A8FF), Color(0xFFFFA184), Color(0xFF63D2C6))
-    val base = lerp(Color(0xFF12171A), accent, 0.04f)
-    darkColorScheme(
-        primary = accent, onPrimary = Color(0xFF14191C),
-        primaryContainer = lerp(base, accent, 0.22f), onPrimaryContainer = Color(0xFFF1F5F5),
-        secondaryContainer = lerp(base, accent, 0.22f), onSecondaryContainer = Color(0xFFF1F5F5),
-        background = base, onBackground = Color(0xFFE8EDED),
-        surface = base, onSurface = Color(0xFFE8EDED),
-        surfaceVariant = lerp(base, Color.White, 0.06f), onSurfaceVariant = Color(0xFFAFBABB),
-        surfaceContainer = lerp(base, Color.White, 0.045f),
-        surfaceContainerHigh = lerp(base, Color.White, 0.10f),
-        surfaceContainerHighest = lerp(base, Color.White, 0.13f),
-        outline = Color(0xFF7F8C8E), outlineVariant = lerp(base, Color.White, 0.16f),
-    )
-} else {
-    val accent = tideColor(energy, Color(0xFF6650B4), Color(0xFFB4432B), Color(0xFF08706B))
-    val base = lerp(Color(0xFFF3F6F6), accent, 0.03f)
-    lightColorScheme(
-        primary = accent, onPrimary = Color.White,
-        primaryContainer = lerp(base, accent, 0.14f), onPrimaryContainer = Color(0xFF1B2426),
-        secondaryContainer = lerp(base, accent, 0.14f), onSecondaryContainer = Color(0xFF1B2426),
-        background = base, onBackground = Color(0xFF1B2426),
-        surface = base, onSurface = Color(0xFF1B2426),
-        surfaceVariant = lerp(base, accent, 0.06f), onSurfaceVariant = Color(0xFF4E5C5F),
-        surfaceContainer = lerp(base, accent, 0.055f),
-        surfaceContainerHigh = Color.White,
-        surfaceContainerHighest = lerp(base, accent, 0.10f),
-        outline = Color(0xFF6C7A7D), outlineVariant = lerp(base, Color.Black, 0.12f),
+private fun palette(base: Long, low: Long, middle: Long, high: Long) = Palette(Color(base), Color(low), Color(middle), Color(high))
+
+private fun paletteOf(water: Water, dark: Boolean): Palette = when (water) {
+    Water.LAGOON -> if (dark) palette(0xFF11191C, 0xFFB9A8FF, 0xFFFFA184, 0xFF63D2C6) else palette(0xFFF0F6F6, 0xFF6048AE, 0xFFA83C25, 0xFF07645F)
+    Water.KELP -> if (dark) palette(0xFF141A12, 0xFFC6B6DE, 0xFFF0B95C, 0xFFA5D272) else palette(0xFFF3F6EC, 0xFF624F78, 0xFF7C5000, 0xFF35611A)
+    Water.SALT -> if (dark) palette(0xFF1D151A, 0xFFC1B8EA, 0xFFFFB38D, 0xFFFFA1C1) else palette(0xFFFBF2F5, 0xFF5E5385, 0xFF984322, 0xFF9C2A5A)
+    Water.GLOW -> if (dark) palette(0xFF0C1324, 0xFFABA9FF, 0xFF61CBEA, 0xFF7DB1FF) else palette(0xFFEFF4FC, 0xFF4346A8, 0xFF185F7F, 0xFF0A56B0)
+    Water.FOG -> if (dark) palette(0xFF171A1C, 0xFFB8BECB, 0xFFC0CACC, 0xFFAFCBDC) else palette(0xFFF1F4F5, 0xFF535966, 0xFF4F5A5D, 0xFF365567)
+}
+
+/** The scene behind the window, and the glass in front of it. */
+@Immutable
+data class SeaColors(val sky: Color, val sea: Color, val sun: Color, val tint: Color, val edge: Color, val card: Color)
+
+val LocalSea = staticCompositionLocalOf<SeaColors> { error("Used outside TideTheme") }
+
+@Immutable
+data class Look(val scheme: ColorScheme, val sea: SeaColors)
+
+fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
+    val colors = paletteOf(water, dark)
+    val accent = colors.accent(energy)
+    val base = lerp(colors.base, accent, 0.03f)
+    fun over(part: Float) = lerp(base, accent, part)
+    fun lifted(part: Float) = lerp(base, Color.White, part)
+    return if (dark) {
+        val text = Color(0xFFEDF1F1)
+        Look(
+            darkColorScheme(
+                primary = accent, onPrimary = Color(0xFF11171A), inversePrimary = paletteOf(water, false).accent(energy),
+                primaryContainer = over(0.22f), onPrimaryContainer = text,
+                background = base, onBackground = text, surface = base, onSurface = text,
+                surfaceVariant = lifted(0.06f), onSurfaceVariant = Color(0xFFC8D2D4),
+                surfaceContainer = lifted(0.045f), surfaceContainerHigh = lifted(0.10f), surfaceContainerHighest = lifted(0.13f),
+                outline = Color(0xFF8A979A), outlineVariant = lifted(0.17f),
+            ),
+            SeaColors(
+                sky = lerp(colors.base, colors.high, 0.07f), sea = lerp(colors.base, accent, 0.30f), sun = lerp(colors.base, colors.middle, 0.38f),
+                tint = lifted(0.045f).copy(alpha = 0.60f), edge = Color.White.copy(alpha = 0.26f), card = Color.White.copy(alpha = 0.075f),
+            ),
+        )
+    } else {
+        val text = Color(0xFF172022)
+        Look(
+            lightColorScheme(
+                primary = accent, onPrimary = Color.White, inversePrimary = paletteOf(water, true).accent(energy),
+                primaryContainer = over(0.18f), onPrimaryContainer = text,
+                background = base, onBackground = text, surface = base, onSurface = text,
+                surfaceVariant = over(0.06f), onSurfaceVariant = Color(0xFF414E51),
+                surfaceContainer = over(0.055f), surfaceContainerHigh = Color.White, surfaceContainerHighest = over(0.10f),
+                outline = Color(0xFF657376), outlineVariant = lerp(base, Color.Black, 0.13f),
+            ),
+            SeaColors(
+                sky = lerp(colors.base, colors.high, 0.09f), sea = lerp(colors.base, accent, 0.30f), sun = lerp(colors.base, colors.middle, 0.30f),
+                tint = Color.White.copy(alpha = 0.55f), edge = Color.White.copy(alpha = 0.95f), card = Color.White.copy(alpha = 0.78f),
+            ),
+        )
+    }
+}
+
+/** A step between two looks, for changing theme. */
+fun blend(from: Look, to: Look, part: Float): Look {
+    if (part >= 1f) return to
+    fun mix(pick: Look.() -> Color) = lerp(from.pick(), to.pick(), part)
+    return Look(
+        to.scheme.copy(
+            primary = mix { scheme.primary }, onPrimary = mix { scheme.onPrimary },
+            primaryContainer = mix { scheme.primaryContainer }, onPrimaryContainer = mix { scheme.onPrimaryContainer },
+            background = mix { scheme.background }, onBackground = mix { scheme.onBackground },
+            surface = mix { scheme.surface }, onSurface = mix { scheme.onSurface }, onSurfaceVariant = mix { scheme.onSurfaceVariant },
+            surfaceContainer = mix { scheme.surfaceContainer }, surfaceContainerHigh = mix { scheme.surfaceContainerHigh },
+            surfaceContainerHighest = mix { scheme.surfaceContainerHighest },
+            outline = mix { scheme.outline }, outlineVariant = mix { scheme.outlineVariant },
+        ),
+        SeaColors(mix { sea.sky }, mix { sea.sea }, mix { sea.sun }, mix { sea.tint }, mix { sea.edge }, mix { sea.card }),
     )
 }
 
@@ -60,15 +111,18 @@ private val type = Typography().run {
         titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
         bodyLarge = bodyLarge.copy(letterSpacing = 0.sp),
         bodyMedium = bodyMedium.copy(letterSpacing = 0.sp),
+        labelLarge = labelLarge.copy(letterSpacing = 0.sp),
         bodySmall = TextStyle(fontSize = 12.5.sp, lineHeight = 17.sp),
     )
 }
 
 private val shapes = Shapes(
-    small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
-fun TideTheme(energy: Float, dark: Boolean, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = tideColors(energy, dark), shapes = shapes, typography = type, content = content)
+fun TideTheme(look: Look, still: Boolean, content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = look.scheme, shapes = shapes, typography = type) {
+        CompositionLocalProvider(LocalSea provides look.sea, LocalStill provides still, content = content)
+    }
