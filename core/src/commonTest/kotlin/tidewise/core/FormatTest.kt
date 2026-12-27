@@ -113,6 +113,15 @@ class FormatTest {
     }
 
     @Test
+    fun wordsAboutAWeekAreKeptAndAnOlderFileHasNone() {
+        val full = state.writeWeek(LocalDate(2026, 12, 30), "Rain\nand soup")
+        assertEquals(Decoded.Ok(full), decodeState(encodeState(full)))
+        val older = encodeState(state).replace("\"version\": $STATE_VERSION", "\"version\": 9").replace(Regex(",\\s*\"weeks\": \\{\\s*}"), "")
+        assertTrue("weeks" !in older)
+        assertEquals(Decoded.Ok(state, 9), decodeState(older))
+    }
+
+    @Test
     fun anUnknownDesignBecomesGlass() =
         assertEquals(Decoded.Ok(state), decodeState(encodeState(state).replace("\"GLASS\"", "\"WOOD\"").replace("\"MATCH\"", "\"SPIKY\"")))
 }

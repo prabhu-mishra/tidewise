@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 9
+const val STATE_VERSION = 10
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -132,6 +132,8 @@ data class PlannerState(
     val spending: List<Spend> = emptyList(),
     val medicines: List<Medicine> = emptyList(),
     val birthdays: List<Birthday> = emptyList(),
+    /** The user's own words about a week, by its Monday. */
+    val weeks: Map<LocalDate, String> = emptyMap(),
 ) {
     fun energyOn(date: LocalDate): Int = energy[date] ?: 100
 }
