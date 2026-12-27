@@ -29,6 +29,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.LocalDateTime
+import tidewise.core.Ambience
+import tidewise.core.Care
 import tidewise.core.REMIND_CHOICES
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
@@ -41,6 +44,12 @@ interface Computer {
 
     /** False when reminders have no way to reach the user. */
     val canRemind: Boolean get() = true
+    fun tell(title: String, text: String) = Unit
+
+    fun time(): LocalDateTime
+    fun millis(): Long
+    fun play(ambience: Ambience) = Unit
+    fun drop() = Unit
 
     /** Null when starting at login is not possible here. */
     val startsAtLogin: Boolean? get() = null
@@ -68,6 +77,18 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             Budget("Half tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
             Budget("Low tide", settings.lowBudget) { value -> model.settings { it.copy(lowBudget = value) } }
             Text("Appointments always stay, even when they go over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Panel("On your day") {
+            listOf(
+                Triple(Care.WATER, "Water", "Count cups. The otter drinks with you."), Triple(Care.SLEEP, "Sleep", "Offers a tide that suits the night you had."),
+                Triple(Care.MOOD, "Mood", "Shown next to your energy in Patterns."), Triple(Care.MOVEMENT, "Movement", "Minutes walked, stretched or trained."),
+            ).forEach { (care, name, help) ->
+                Option(name, help, care in settings.care) { on -> model.settings { it.copy(care = if (on) it.care + care else it.care - care) } }
+            }
+            Option("Drop sound", "A small splash when you finish a task.", settings.dropSound) { on ->
+                model.settings { it.copy(dropSound = on) }
+                if (on) computer.drop()
+            }
         }
         Panel("Reminders") {
             if (computer.canRemind) {

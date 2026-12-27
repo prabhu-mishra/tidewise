@@ -5,8 +5,10 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
+import tidewise.core.CareSummary
 import tidewise.core.Effort
 import tidewise.core.Level
+import tidewise.core.Mood
 import tidewise.core.Repeat
 import tidewise.core.RepeatKind
 import tidewise.core.Task
@@ -75,6 +77,16 @@ fun Level.line(): String = when (this) {
     Level.HIGH -> "High tide. Room for everything."
     Level.MEDIUM -> "Half tide. What matters stays."
     Level.LOW -> "Low tide. A little is plenty."
+}
+
+/** What is usual, as sentences. Only says what there is enough of. */
+fun CareSummary.sentences(): List<String> = buildList {
+    cups?.let { add(if (it == 1) "You usually drink 1 cup." else "You usually drink $it cups.") }
+    moved?.let { add("On days you move, it is about ${minutesLabel(it)}.") }
+    focused?.let { add("On days you focus, it is about ${minutesLabel(it)}.") }
+    energyByMood[Mood.BRIGHT]?.let { add("On bright days your tide is around $it%.") }
+    energyByMood[Mood.EVEN]?.let { add("On even days your tide is around $it%.") }
+    energyByMood[Mood.DOWN]?.let { add("On down days your tide is around $it%.") }
 }
 
 fun Water.label(): String = when (this) {

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import tidewise.core.Water
+import tidewise.core.careSummary
 import tidewise.core.patterns
 
 private val LocalWater = staticCompositionLocalOf { Water.LAGOON }
@@ -77,6 +78,8 @@ fun PatternsScreen(model: AppModel, dark: Boolean) = CompositionLocalProvider(Lo
                 }
             }
         }
+        val usual = remember(model.state.care, model.state.energy, model.today) { model.state.careSummary(model.today) }
+        if (!usual.empty) Panel("What is usual") { usual.sentences().forEach { Text(it) } }
         Text("Low days are part of the plan. They never count against you.")
     }
 }

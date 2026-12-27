@@ -1,6 +1,7 @@
 package tidewise.app
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,7 +12,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -22,24 +25,35 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipe
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import tidewise.core.Care
+import tidewise.core.DayCare
+import tidewise.core.Mood
 import tidewise.core.PlannerState
 import tidewise.core.Settings
 import tidewise.core.Water
 import tidewise.core.add
+import tidewise.core.careOn
 import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.suggestions
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
     private val today = LocalDate(2026, 12, 27)
+    private var clockMillis = 0L
+    private val told = mutableListOf<String>()
     private val computer = object : Computer {
         override val place = "a folder"
         override fun export() = Unit
         override fun import() = Unit
+        override fun time() = LocalDateTime(2026, 12, 27, 22, 30)
+        override fun millis() = clockMillis
+        override fun tell(title: String, text: String) { told += text }
     }
 
     private fun start(vararg lines: String, still: Boolean = true, check: ComposeUiTest.(AppModel) -> Unit) = runComposeUiTest {
@@ -162,5 +176,71 @@ class AppTest {
         onNode(hasSetTextAction()).performImeAction()
         assertEquals(listOf("Dentist"), model.state.tasks.map { it.title })
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun clickingTheOtterWavesAndLeavesTheTideAlone() = start { model ->
+        val pool = onNodeWithContentDescription("Tide, your energy today")
+        pool.performMouseInput { click(Offset(width * 0.7f, height * 0.25f)) }
+        assertEquals(Pose.WAVE, model.gesture.pose)
+        assertEquals(100, model.state.energyOn(today))
+        pool.performMouseInput { click(Offset(width * 0.2f, height * 0.6f)) }
+        assertTrue(model.state.energyOn(today) < 100)
+    }
+
+    @Test
+    fun careIsLoggedAndABadNightOffersALowerTide() = start { model ->
+        onNodeWithText("Drink").performClick()
+        onNodeWithText("1 cup").performClick()
+        onNodeWithContentDescription("One cup less").performClick()
+        onNodeWithText("Bright").performClick()
+        onNodeWithContentDescription("Moved 10 minutes more").performClick()
+        assertEquals(DayCare(cups = 1, mood = Mood.BRIGHT, moved = 10), model.state.careOn(today))
+        onNodeWithText("Bad").performClick()
+        assertEquals(100, model.state.energyOn(today))
+        onNodeWithText("Set to 30%").performClick()
+        assertEquals(30, model.state.energyOn(today))
+        onNodeWithText("Bad").performClick()
+        assertNull(model.state.careOn(today).sleep)
+        assertNull(model.tideOffer)
+    }
+
+    @Test
+    fun focusRunsToItsEndAndFinishesTheTask() = start("slides 90 min", "doctor 3pm 1h") { model ->
+        onNodeWithText("Focus").performClick()
+        onNodeWithText("25 min").performClick()
+        onNodeWithText("Start").performClick()
+        onNodeWithText("25:00").assertExists()
+        clockMillis += 10 * 60_000L
+        waitUntil(timeoutMillis = 5000) { onAllNodesWithText("15:00").fetchSemanticsNodes().isNotEmpty() }
+        clockMillis += 60 * 60_000L
+        waitUntil(timeoutMillis = 5000) { onAllNodesWithText("Time is up").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("Slides", told.single().removePrefix("25 min of ").removeSuffix("."))
+        onNodeWithText("It's done").performClick()
+        assertEquals(25, model.state.careOn(today).focused)
+        assertEquals(setOf("t0"), model.state.tasks.filter { it.done }.map { it.id }.toSet())
+        onNodeWithText("Good night").assertExists()
+    }
+
+    @Test
+    fun goodNightShowsTomorrowMovesNothingAndEndsInTheMorning() = start("standup tomorrow 9am", "sweep") { model ->
+        val before = model.state
+        onNodeWithText("Good night").performClick()
+        onNodeWithText("First tomorrow: Standup, 9 am").assertExists()
+        assertEquals(before, model.state)
+        model.timeIs(LocalDateTime(2026, 12, 27, 23, 59)); assertNotNull(model.night)
+        model.timeIs(LocalDateTime(2026, 12, 28, 0, 30)); assertNotNull(model.night)
+        model.timeIs(LocalDateTime(2026, 12, 28, 7, 0)); assertNull(model.night)
+        onNodeWithText("Good night").performClick()
+        onNodeWithText("I'm still up").performClick()
+        assertNull(model.night)
+    }
+
+    @Test
+    fun hiddenCareIsNotShown() = start { model ->
+        model.settings { it.copy(care = setOf(Care.WATER)) }
+        waitForIdle()
+        onNodeWithText("Drink").assertExists()
+        onNodeWithText("Slept").assertDoesNotExist()
     }
 }

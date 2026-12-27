@@ -22,6 +22,10 @@ class ThemeTest {
                 val ratio = contrast(text, back)
                 if (ratio < 4.5f) problems.merge("$water dark=$dark $name", ratio, ::minOf)
             }
+            if (dark && energy == 0) {
+                check("text at night", c.onSurface, nightSky(c))
+                check("small text at night", c.onSurfaceVariant, nightSky(c))
+            }
             check("button", c.onPrimary, c.primary)
             check("important", c.onPrimaryContainer, c.primaryContainer)
             check("small on important", c.onSurfaceVariant, c.primaryContainer)

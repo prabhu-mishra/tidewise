@@ -71,7 +71,7 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
 
 /** A choice of exactly one. The highlight slides to it. */
 @Composable
-fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton) {
+fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, small: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val still = LocalStill.current
     val spots = remember { mutableStateMapOf<T, Pair<Float, Float>>() }
@@ -79,14 +79,14 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
     val width = remember { Animatable(0f) }
     val spot = spots[selected]
     LaunchedEffect(spot) {
-        val (x, w) = spot ?: return@LaunchedEffect
+        val (x, w) = spot ?: return@LaunchedEffect left.snapTo(-1f)
         if (left.value < 0f || still) { left.snapTo(x); width.snapTo(w) } else {
             launch { left.animateTo(x, spring(0.72f, 420f)) }
             launch { width.animateTo(w, spring(0.8f, 420f)) }
         }
     }
     Row(
-        modifier.background(LocalSea.current.card, CircleShape).border(1.dp, colors.outlineVariant, CircleShape).padding(4.dp)
+        modifier.background(LocalSea.current.card, CircleShape).border(1.dp, colors.outlineVariant, CircleShape).padding(if (small) 3.dp else 4.dp)
             .drawBehind { if (left.value >= 0f) drawRoundRect(colors.primary, Offset(left.value, 0f), Size(width.value, size.height), CornerRadius(size.height / 2)) }
             .selectableGroup(),
     ) {
@@ -95,7 +95,7 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
             Box(
                 Modifier.onPlaced { spots[value] = it.positionInParent().x to it.size.width.toFloat() }
                     .selectable(value == selected, null, touch(CircleShape, if (value == selected) colors.onPrimary else colors.primary), role = role) { onSelect(value) }
-                    .defaultMinSize(minHeight = 32.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+                    .defaultMinSize(minHeight = if (small) 26.dp else 32.dp).padding(horizontal = if (small) 11.dp else 16.dp, vertical = if (small) 3.dp else 6.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(name, color = ink, style = MaterialTheme.typography.labelLarge) }
         }

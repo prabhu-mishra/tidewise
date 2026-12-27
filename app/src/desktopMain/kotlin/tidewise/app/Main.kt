@@ -29,6 +29,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toKotlinLocalDate
 import kotlinx.datetime.toKotlinLocalDateTime
 import org.jetbrains.skia.Image
+import tidewise.core.Ambience
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
@@ -37,6 +38,7 @@ import java.nio.file.Path
 
 private fun systemDay(): LocalDate = java.time.LocalDate.now().toKotlinLocalDate()
 
+private val speaker = Speaker()
 private val autostart = Autostart.find()
 private var login by mutableStateOf(autostart?.on)
 
@@ -96,7 +98,7 @@ fun main(arguments: Array<String>) {
         }
         LaunchedEffect(Unit) {
             while (true) {
-                model.dayIs(systemDay())
+                model.timeIs(systemTime())
                 if (desktop != null) {
                     val now = systemTime()
                     for (task in model.takeReminders(now)) {
@@ -143,10 +145,15 @@ fun main(arguments: Array<String>) {
 }
 
 private class DesktopComputer(
-    private val window: Frame, private val store: FileStore, private val model: AppModel, desktop: LinuxDesktop?,
+    private val window: Frame, private val store: FileStore, private val model: AppModel, private val desktop: LinuxDesktop?,
 ) : Computer {
     override val place = store.folder.toString()
     override val canRemind = desktop != null
+    override fun time() = systemTime()
+    override fun millis() = System.currentTimeMillis()
+    override fun play(ambience: Ambience) = speaker.play(ambience)
+    override fun drop() = speaker.drop()
+    override fun tell(title: String, text: String) { if (!window.isFocused) desktop?.notify(title, text) }
 
     override val startsAtLogin: Boolean? get() = login
     override fun startAtLogin(on: Boolean) {

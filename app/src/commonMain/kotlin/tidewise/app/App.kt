@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -75,11 +77,12 @@ private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: B
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
         ThemeChoice.LIGHT -> false
         ThemeChoice.DARK -> true
-    }
+    } || model.night != null
     val energy by animateFloatAsState(
         model.state.energyOn(model.today).toFloat(), if (settings.reducedMotion) snap() else tween(280),
     )
-    TideTheme(rememberLook(settings.water, dark, energy, settings.reducedMotion), settings.reducedMotion) { content(energy, dark) }
+    // The night always has the calm colours of low tide.
+    TideTheme(rememberLook(settings.water, dark, if (model.night == null) energy else 0f, settings.reducedMotion), settings.reducedMotion) { content(energy, dark) }
 }
 
 /** A small window with only the quick add field. */
@@ -106,8 +109,21 @@ fun App(model: AppModel, computer: Computer) {
     LaunchedEffect(model.settling) {
         if (model.settling.isNotEmpty()) { delay(750); model.settle() }
     }
+    LaunchedEffect(model.finished) { if (model.finished > 0 && model.state.settings.dropSound) computer.drop() }
     val settings = model.state.settings
     Themed(model) { energy, dark ->
+        model.night?.let { since ->
+            val keys = remember { FocusRequester() }
+            LaunchedEffect(Unit) { keys.requestFocus() }
+            Surface(Modifier.fillMaxSize().onPreviewKeyEvent { event -> (event.type == KeyEventType.KeyDown).also { if (it) model.wake() } }.focusRequester(keys).focusable()) {
+                NightScreen(model, since)
+            }
+            return@Themed
+        }
+        if (model.focusOpen || model.focus != null) {
+            Surface(Modifier.fillMaxSize()) { FocusScreen(model, computer) }
+            return@Themed
+        }
         Surface(
             Modifier.fillMaxSize().onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
@@ -132,7 +148,7 @@ fun App(model: AppModel, computer: Computer) {
                             Segments(Screen.entries.map { it to it.title }, screen, { screen = it }, role = Role.Tab)
                         }
                         when (screen) {
-                            Screen.TODAY -> TodayScreen(model, energy, quickAdd) { editing = it to false }
+                            Screen.TODAY -> TodayScreen(model, energy, quickAdd, computer::time) { editing = it to false }
                             Screen.WEEK -> WeekScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                             Screen.PATTERNS -> PatternsScreen(model, dark)
                             Screen.SETTINGS -> SettingsScreen(model, computer, dark)

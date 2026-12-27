@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import tidewise.core.Level
 import tidewise.core.Task
 import tidewise.core.levelOf
@@ -38,7 +39,7 @@ import tidewise.core.readTask
 import tidewise.core.suggestions
 import kotlin.math.roundToInt
 
-private fun inDayOrder(settling: Set<String>) = compareBy<Task>({ it.done && it.id !in settling }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
+fun inDayOrder(settling: Set<String>) = compareBy<Task>({ it.done && it.id !in settling }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
 
 /** The tasks shown on each day, with suggested moves applied. */
 private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: List<LocalDate>, settling: Set<String>): List<Column> {
@@ -47,7 +48,7 @@ private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: L
 }
 
 @Composable
-fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, onOpen: (Task) -> Unit) {
+fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, onOpen: (Task) -> Unit) {
     val state = model.state
     val today = model.today
     val energy = state.energyOn(today)
@@ -56,6 +57,7 @@ fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, o
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Tide(model, shownEnergy, energy)
+        CareRow(model, now)
         QuickAdd(model, quickAdd)
         val missed = state.missed(today)
         if (missed.isNotEmpty()) Missed(missed, model, onOpen)
@@ -89,7 +91,7 @@ private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraint
             model.setEnergy(when (level) { Level.LOW -> 15; Level.MEDIUM -> 50; Level.HIGH -> 100 })
         })
     }
-    val pool: @Composable (Modifier) -> Unit = { TideControl(shown, energy, model.finished, model.added, model::setEnergy, it.height(190.dp)) }
+    val pool: @Composable (Modifier) -> Unit = { TideControl(shown, energy, model.finished, model.added, model.gesture, { model.act(Pose.WAVE) }, model::setEnergy, it.height(230.dp)) }
     if (maxWidth > 640.dp) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(236.dp), content = words)
         pool(Modifier.weight(1f))
