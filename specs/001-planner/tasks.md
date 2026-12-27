@@ -57,4 +57,14 @@
 - [x] Full glass, clay and paper
 - [x] Corners in Settings
 
+## My day (spec 009)
+
+- [x] Choosing a day of the week
+- [x] Habits, with a small version for low days and reminders
+- [x] A morning and an evening routine
+- [x] Workouts, and movement week by week
+- [x] Your own trackers
+- [x] Coming up, and bringing missed things to today
+- [x] A switch for every part and screen
+
 Later: `.deb`, `.rpm` and AUR packages, then other systems.
