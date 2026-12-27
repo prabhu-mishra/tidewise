@@ -1,0 +1,75 @@
+package tidewise.app
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.number
+import tidewise.core.Effort
+import tidewise.core.Level
+import tidewise.core.Repeat
+import tidewise.core.RepeatKind
+import tidewise.core.Task
+import tidewise.core.plusDays
+
+val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+private val MONTH_NAMES = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+fun LocalDate.weekday(): String = DAY_NAMES[dayOfWeek.isoDayNumber - 1]
+fun LocalDate.short(): String = "$day ${MONTH_NAMES[month.number - 1]}"
+
+fun LocalDate.label(today: LocalDate): String = when (this) {
+    today -> "today"
+    today.plusDays(1) -> "tomorrow"
+    else -> "${weekday().take(3)} ${short()}" + if (year != today.year) " $year" else ""
+}
+
+fun LocalTime.label(): String {
+    val hours = if (hour % 12 == 0) 12 else hour % 12
+    val minutes = if (minute == 0) "" else ":" + minute.toString().padStart(2, '0')
+    return "$hours$minutes ${if (hour < 12) "am" else "pm"}"
+}
+
+fun minutesLabel(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60} h"
+    else -> "${minutes / 60} h ${minutes % 60} min"
+}
+
+fun Repeat.label(): String = when (kind) {
+    RepeatKind.DAILY -> "every day"
+    RepeatKind.WEEKLY -> if (weekdays == (1..5).toSet()) "every weekday"
+    else "every " + weekdays.sorted().joinToString(", ") { DAY_NAMES[it - 1].take(3) }
+    RepeatKind.MONTHLY -> "monthly on the $dayOfMonth${ordinal(dayOfMonth)}"
+}
+
+private fun ordinal(n: Int) = when {
+    n in 11..13 -> "th"
+    n % 10 == 1 -> "st"
+    n % 10 == 2 -> "nd"
+    n % 10 == 3 -> "rd"
+    else -> "th"
+}
+
+fun Effort.label(): String = name.lowercase()
+
+/** The small line under a title. */
+fun Task.details(): String = listOfNotNull(
+    "important".takeIf { important },
+    time?.label(),
+    minutesLabel(minutes),
+    repeat?.label(),
+    "stays put".takeIf { fixed && time == null },
+    "can move".takeIf { !fixed && time != null },
+).joinToString(" · ")
+
+/** How quick add understood a line. */
+fun Task.reading(today: LocalDate): String = listOfNotNull(
+    date.label(today), time?.let { "${it.label()}, stays put" }, minutesLabel(minutes),
+    "${effort.label()} effort", "important".takeIf { important }, repeat?.label(),
+).joinToString("  ·  ")
+
+fun Level.line(): String = when (this) {
+    Level.HIGH -> "High tide. There's room for all of it."
+    Level.MEDIUM -> "Half tide. What matters stays."
+    Level.LOW -> "Low tide. A little is plenty."
+}
