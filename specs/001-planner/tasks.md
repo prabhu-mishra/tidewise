@@ -11,8 +11,8 @@
 - [x] Today screen
 - [x] Task editing
 - [x] Week, Patterns and Settings screens
-- [ ] App icon
-- [ ] Install from GitHub on Linux with one script
+- [x] App icon
+- [x] Install from GitHub on Linux with one script
 
 ## Touch, themes and glass (spec 002)
 
