@@ -52,7 +52,8 @@ Light and dark stay as chosen in Settings.
 |---|---|---|---|
 | Water | Press the shell. It dips into the sea and comes up fuller | Enter or Space | One cup more |
 | Slept | Pull the kelp over the otter: feet, tummy or chin | Arrow keys, or press a place | Bad, okay or good |
-| Breathe | The waves and the otter rise for 4 seconds and sink for 6. It ends after six breaths | Stop, or Escape | Nothing |
+| Slept, taken back | Push the kelp down past the feet | Down, or press the tail | Nothing for that night |
+| Breathe | The waves and the otter rise for 4 seconds and sink for 6. It ends after six breaths, or when another screen opens | Stop, or Escape | Nothing |
 
 With **Reduce motion**, breathing shows only the words "Breathe in" and "Breathe out".
 
