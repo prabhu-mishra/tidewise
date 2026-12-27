@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import tidewise.core.ONE_MINUTE
 import tidewise.core.Bottle
 import tidewise.core.DayCare
 import tidewise.core.Focus
@@ -92,10 +93,15 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
 
     fun mood(mood: Mood) = care { it.copy(mood = mood.takeIf { new -> new != it.mood }) }
 
-    fun slept(sleep: Sleep) {
-        care { it.copy(sleep = sleep.takeIf { new -> new != it.sleep }) }
+    /** Null takes it back. */
+    fun slept(sleep: Sleep?) {
+        care { it.copy(sleep = sleep) }
         tideOffer = state.careOn(today).sleep?.let { state.tideAfter(it, today) }
     }
+
+    /** One minute of slow breathing with the sea. Nothing about it is kept. */
+    var breathing by mutableStateOf(false)
+    var breaths = ONE_MINUTE
 
     /** True while the focus screen is open, before and during the work. */
     var focusOpen by mutableStateOf(false)

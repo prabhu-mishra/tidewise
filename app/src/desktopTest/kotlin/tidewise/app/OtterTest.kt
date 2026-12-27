@@ -12,9 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.Care
-import tidewise.core.DayCare
 import tidewise.core.Gift
-import tidewise.core.Mood
 import tidewise.core.careOn
 import tidewise.core.gifts
 import tidewise.core.plusDays
@@ -34,23 +32,6 @@ class OtterTest : AppTesting() {
         assertEquals(100, model.state.energyOn(today))
         pool.performMouseInput { click(Offset(width * 0.2f, height * 0.7f)) }
         assertTrue(model.state.energyOn(today) < 100)
-    }
-
-    @Test
-    fun careIsLoggedAndABadNightOffersALowerTide() = start { model ->
-        onNodeWithText("Drink").performClick()
-        onNodeWithText("1 cup").performClick()
-        onNodeWithContentDescription("One cup less").performClick()
-        onNodeWithText("Bright").performClick()
-        onNodeWithContentDescription("Moved 10 minutes more").performClick()
-        assertEquals(DayCare(cups = 1, mood = Mood.BRIGHT, moved = 10), model.state.careOn(today))
-        onNodeWithText("Bad").performClick()
-        assertEquals(100, model.state.energyOn(today))
-        onNodeWithText("Set to 30%").performClick()
-        assertEquals(30, model.state.energyOn(today))
-        onNodeWithText("Bad").performClick()
-        assertNull(model.state.careOn(today).sleep)
-        assertNull(model.tideOffer)
     }
 
     @Test

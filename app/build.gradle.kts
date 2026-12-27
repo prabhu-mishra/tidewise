@@ -29,7 +29,7 @@ kotlin {
 }
 
 // Each test class gets its own process, so they can run side by side.
-tasks.withType<Test>().configureEach { maxParallelForks = 3 }
+tasks.withType<Test>().configureEach { maxParallelForks = 4 }
 
 compose.desktop {
     application {

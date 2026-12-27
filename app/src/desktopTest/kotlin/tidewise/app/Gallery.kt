@@ -201,6 +201,23 @@ class Gallery {
         }
     }
 
+    /** The shell on its way down, the kelp in every place, and one breath. */
+    @Test
+    fun care() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            for (theme in listOf(ThemeChoice.DARK, ThemeChoice.LIGHT)) for ((n, sleep) in (listOf<Sleep?>(null) + Sleep.entries).withIndex())
+                draw("kelp-$n-${theme.name.lowercase()}", model(100, Settings(theme = theme)).apply { drink(1 + 2 * n); slept(sleep); note = null }, 1240, 520)
+            draw("shell", model(60, Settings(theme = ThemeChoice.LIGHT)).apply { drink(3) }, 1240, 520) { scene, save ->
+                scene.click(70f, 377f)
+                for (at in 1..4) { clock(180); save("shell-$at") }
+            }
+            draw("breath", model(60, Settings(theme = ThemeChoice.LIGHT)).apply { breathing = true }, 1240, 520) { _, save ->
+                for (at in 0..2) { clock(if (at == 0) 300 else 4100); save("breath-$at") }
+            }
+        }
+    }
+
     /** Writes how long each frame takes with a hundred tasks while the tide drops and most cards move. */
     @Test
     fun hundredTasks() {

@@ -140,6 +140,7 @@ fun App(model: AppModel, computer: Computer) {
         }
         Surface(
             Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && model.breathing) { model.breathing = false; return@onPreviewKeyEvent true }
                 if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                 val target = Screen.entries.firstOrNull { it.key == event.key }
                 when {

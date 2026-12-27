@@ -72,11 +72,11 @@ private const val BUOY = 0.09f
 
 /**
  * The sky and the surface of the sea. Drag anywhere in it to raise or lower the tide.
- * [highest] is where the water is at 100 percent. [shown] is the level being drawn, which may still be gliding to its new value.
+ * [highest] is where the water is at 100 percent. [breath] lifts the sea and the otter. [shown] is the level being drawn, which may still be gliding to its new value.
  */
 @Composable
 fun TideControl(
-    shown: Float, energy: Int, finished: Int, added: Int, gesture: Gesture, sky: SkyLook, sea: Color, surface: Color, buoy: Color, highest: Dp,
+    shown: Float, energy: Int, finished: Int, added: Int, gesture: Gesture, sky: SkyLook, sea: Color, surface: Color, buoy: Color, highest: Dp, breath: Lungs?,
     onPoke: () -> Unit, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
 ) {
     val moving = !LocalStill.current
@@ -191,7 +191,7 @@ fun TideControl(
             },
     ) {
         val top = highest.toPx() / size.height
-        val level = size.height * (BOTTOM - (BOTTOM - top) * shown / 100f)
+        val level = size.height * (BOTTOM - (BOTTOM - top) * shown / 100f) - 16.dp.toPx() * (breath?.air ?: 0f)
         val turn = phase
         sky(sky, level, turn)
         water(level - 9.dp.toPx(), (7 + 8 * slosh).dp.toPx(), phase + 2f, 1.3f, lerp(surface, sky.low, 0.45f))
@@ -199,7 +199,7 @@ fun TideControl(
         val x = size.width * BOAT
         translate(x, front.y(x) - 14.dp.toPx() * sin(PI.toFloat() * hop.value)) {
             rotate((front.tilt(x) * 1.3f).coerceIn(-8f, 8f) - 7f * sin(FULL_TURN * hop.value), Offset.Zero) {
-                val stance = stanceOf(from, turn).to(stanceOf(pose, turn), mix.value)
+                val stance = stanceOf(from, turn).to(stanceOf(pose, turn), mix.value).let { if (breath == null || pose != Pose.SAIL) it else it.copy(eyes = 0f, breath = breath.air, lean = 0f) }
                 crew(pose, stance, 1.12.dp.toPx(), blink = turn in 1.2f..1.29f || turn in 3.9f..3.99f, gifts = gifts)
             }
         }

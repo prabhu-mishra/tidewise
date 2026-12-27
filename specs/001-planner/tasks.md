@@ -48,7 +48,7 @@
 - [x] Letters
 - [x] The sea on top, and days as layers
 - [x] A sky that follows the clock
-- [ ] Shell, kelp blanket and breathing
+- [x] Shell, kelp blanket and breathing
 - [ ] The desktop's own reduce motion setting
 
 Later: `.deb`, `.rpm` and AUR packages, then other systems.

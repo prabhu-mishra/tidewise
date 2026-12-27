@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -32,18 +34,19 @@ private val BLUSH = Color(0xFFDE9A86)
 private val PAPER = Color(0xFFFAF7F0)
 private val PAPER_SHADE = Color(0xFFD5DEDC)
 private val INK = Color(0xFF2B3D42)
-private val WATER = Color(0xFF6CC5E0)
+internal val WATER = Color(0xFF6CC5E0)
 private val KELP = Color(0xFF5E8B4A)
 private val KELP_DARK = Color(0xFF41683A)
+private val KELP_LIGHT = Color(0xFF8FBF6B)
 
 /** The otter sits left of the middle, so the sail behind it can be seen. */
 private const val SEAT = -15f
 
-/** Where the parts of the otter are, in units of the boat. Two of them can be mixed to move from one pose to the next. */
-data class Stance(val left: Offset, val right: Offset, val rise: Float = 0f, val lean: Float = 0f, val eyes: Float = 1f) {
+/** Where the parts of the otter are, in units of the boat. Two of them can be mixed to move from one pose to the next. [breath] is how much air is in the tummy, from 0 to 1. */
+data class Stance(val left: Offset, val right: Offset, val rise: Float = 0f, val lean: Float = 0f, val eyes: Float = 1f, val breath: Float = 0f) {
     fun to(other: Stance, part: Float) = Stance(
         lerp(left, other.left, part), lerp(right, other.right, part),
-        rise + (other.rise - rise) * part, lean + (other.lean - lean) * part, eyes + (other.eyes - eyes) * part,
+        rise + (other.rise - rise) * part, lean + (other.lean - lean) * part, eyes + (other.eyes - eyes) * part, breath + (other.breath - breath) * part,
     )
 }
 
@@ -90,8 +93,9 @@ fun DrawScope.crew(pose: Pose, stance: Stance, unit: Float, blink: Boolean = fal
 private fun DrawScope.otter(pose: Pose, stance: Stance, gifts: Set<Gift>) = translate(0f, -stance.rise) {
     rotate(stance.lean, Offset(0f, -10f)) {
         // Body, with a lighter chest
-        drawRoundRect(FUR, Offset(-17f, -40f), Size(34f, 52f), CornerRadius(17f, 17f))
-        drawOval(FACE, Offset(-10f, -35f), Size(20f, 34f))
+        val air = 6f * stance.breath
+        drawRoundRect(FUR, Offset(-17f - air, -40f), Size(34f + 2 * air, 52f), CornerRadius(17f, 17f))
+        drawOval(FACE, Offset(-10f - air, -35f), Size(20f + 2 * air, 34f))
         for ((paw, side) in listOf(stance.left to -1f, stance.right to 1f)) {
             val hand = paw + Offset(0f, stance.rise)
             drawLine(FUR_DARK, Offset(14f * side, -30f), hand, 8.5f, StrokeCap.Round)
@@ -163,8 +167,11 @@ private fun DrawScope.notebook() {
     drawPath(page, INK, style = Stroke(1.4f, join = StrokeJoin.Round))
 }
 
-/** Asleep on its back, held in place by kelp. The water line is at y = 0. */
-fun DrawScope.sleepingOtter(unit: Float, turn: Float) = scale(unit, Offset.Zero) {
+/**
+ * Asleep on its back, held in place by kelp. The water line is at y = 0.
+ * With a [blanket] the kelp covers it from the feet up to there: about 33 is the feet, 12 the tummy and -25 the chin.
+ */
+fun DrawScope.sleepingOtter(unit: Float, turn: Float, blanket: Float? = null) = scale(unit, Offset.Zero) {
     val breath = 1.2f * sin(turn * 2)
     // Tail and feet
     drawPath(Path().apply { moveTo(52f, -2f); cubicTo(72f, -8f, 84f, -4f, 92f, -10f); cubicTo(90f, 4f, 70f, 8f, 50f, 8f); close() }, FUR_DARK)
@@ -176,10 +183,12 @@ fun DrawScope.sleepingOtter(unit: Float, turn: Float) = scale(unit, Offset.Zero)
     drawPath(Path().apply {
         moveTo(-22f, -7f); cubicTo(-10f, -17f - breath, 30f, -18f - breath, 46f, -6f); cubicTo(30f, -1f, -8f, -1f, -22f, -7f); close()
     }, FACE)
+    if (blanket != null) kelpBlanket(blanket, breath)
     // Head, lying back
     translate(-42f, 40f) { rotate(-14f, Offset(0f, -52f)) { head(eyes = 0f, glasses = false) } }
     // Paws on the chest
     for (x in listOf(-9f, 3f)) drawOval(FUR_DARK, Offset(x - 6f, -17f - breath), Size(12f, 9f))
+    if (blanket != null) return@scale
     // Kelp, over the belly and trailing off on the water
     for ((n, x) in listOf(4f, 22f).withIndex()) {
         val colour = if (n == 0) KELP else KELP_DARK
@@ -191,6 +200,21 @@ fun DrawScope.sleepingOtter(unit: Float, turn: Float) = scale(unit, Offset.Zero)
             rotate(angle, at) { drawOval(colour, at - Offset(1f, 2.6f), Size(13f, 5.2f)) }
         }
     }
+}
+
+/** Leaves side by side, from the feet up to [edge]. What is not used lies in a roll at the edge. */
+private fun DrawScope.kelpBlanket(edge: Float, breath: Float) {
+    val cover = Path().apply {
+        moveTo(-38f, 8f); cubicTo(-32f, -24f - breath, 40f, -26f - breath, 64f, -4f); cubicTo(54f, 20f, -20f, 22f, -38f, 8f); close()
+    }
+    clipPath(cover) { clipRect(left = edge, top = -40f, right = 80f, bottom = 40f) {
+        drawRect(KELP, Offset(-40f, -40f), Size(120f, 80f))
+        for (n in 0..11) {
+            val x = -36f + 9f * n
+            drawPath(Path().apply { moveTo(x, -30f); cubicTo(x + 7f, -16f, x - 3f, -4f, x + 5f, 22f) }, KELP_DARK, style = Stroke(2.6f, cap = StrokeCap.Round))
+        }
+    } }
+    clipPath(cover) { drawPath(Path().apply { moveTo(edge, -30f); cubicTo(edge + 3f, -14f, edge - 3f, -2f, edge + 2f, 24f) }, KELP_LIGHT, style = Stroke(5.5f, cap = StrokeCap.Round)) }
 }
 
 internal fun path(vararg points: Pair<Float, Float>) = Path().apply {
