@@ -22,3 +22,4 @@
 - **Settings:** theme, budgets, reduced motion, export and import
 - **Focus:** one task, the otter at work, and water that sinks with the time
 - **Good night:** a dark sea, the otter asleep, and what comes first tomorrow
+- **Voyage:** a sea chart with a route through twelve islands. Islands ahead are only shapes, and nothing is counted

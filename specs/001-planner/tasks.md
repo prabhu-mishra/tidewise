@@ -34,4 +34,12 @@
 - [x] Focus with one task, and sounds made by the app
 - [x] Good night
 
+## Voyage, small steps, bottles and the year (spec 006)
+
+- [x] Twelve islands and what the otter finds there
+- [x] Small steps
+- [x] Empty your head
+- [x] Message in a bottle
+- [x] Times this week, and the year in tides
+
 Later: `.deb`, `.rpm` and AUR packages, then other systems.

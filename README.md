@@ -15,6 +15,8 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
 - Gives you a sea otter for company. It drinks when you drink, works while you focus and sleeps when you say good night
 - Notices water, sleep, mood and movement without targets or streaks. Each part can be hidden
+- Sails the two of you to new islands as you finish things. Small tasks go further on low days, and a day off never costs anything
+- Holds small steps inside a task, takes a whole list at once, and carries messages to your later self
 - Reminds you before timed tasks, with Done and In 10 minutes on the notification
 - Works offline, with no account and no tracking
 
