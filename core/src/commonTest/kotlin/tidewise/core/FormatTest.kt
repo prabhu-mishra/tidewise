@@ -30,9 +30,22 @@ class FormatTest {
     @Test
     fun olderAndUnknownThemesBecomeLagoon() {
         val text = encodeState(state)
-        val older = text.replace(Regex(",\\s*\"water\": \"LAGOON\",\\s*\"glass\": true"), "")
+        val older = text.replace(Regex(",\\s*\"water\": \"LAGOON\",\\s*\"design\": \"GLASS\",\\s*\"corners\": \"MATCH\""), "")
         assertTrue("water" !in older)
         assertEquals(Decoded.Ok(state), decodeState(older))
         assertEquals(Decoded.Ok(state), decodeState(text.replace("LAGOON", "LAVA")))
     }
+
+    @Test
+    fun theOldSwitchForGlassBecomesADesign() {
+        fun before(glass: Boolean) = encodeState(state).replace("\"version\": $STATE_VERSION", "\"version\": 5")
+            .replace("\"design\": \"GLASS\"", "\"glass\": $glass").replace(Regex(",\\s*\"corners\": \"MATCH\""), "")
+        assertTrue("design" !in before(true) && "corners" !in before(true))
+        assertEquals(Decoded.Ok(state, 5), decodeState(before(true)))
+        assertEquals(Decoded.Ok(state.copy(settings = state.settings.copy(design = Design.PAPER)), 5), decodeState(before(false)))
+    }
+
+    @Test
+    fun anUnknownDesignBecomesGlass() =
+        assertEquals(Decoded.Ok(state), decodeState(encodeState(state).replace("\"GLASS\"", "\"WOOD\"").replace("\"MATCH\"", "\"SPIKY\"")))
 }

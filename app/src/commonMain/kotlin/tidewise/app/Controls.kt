@@ -3,16 +3,15 @@ package tidewise.app
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +26,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
@@ -39,14 +37,14 @@ enum class Weight { STRONG, PLAIN, QUIET }
 @Composable
 fun Action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, weight: Weight = Weight.PLAIN, small: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val shape = CircleShape
+    val shape = MaterialTheme.shapes.control
     val ink = when (weight) { Weight.STRONG -> colors.onPrimary; Weight.PLAIN -> colors.onSurface; Weight.QUIET -> LocalSea.current.link }
     Box(
         modifier.alpha(if (enabled) 1f else 0.45f)
             .clickable(null, touch(shape, if (weight == Weight.STRONG) colors.onPrimary else colors.primary), enabled, role = Role.Button, onClick = onClick)
             .then(when (weight) {
-                Weight.STRONG -> Modifier.background(colors.primary, shape)
-                Weight.PLAIN -> Modifier.background(LocalSea.current.card, shape).border(1.dp, colors.outlineVariant, shape)
+                Weight.STRONG -> Modifier.material(Part.STRONG, shape)
+                Weight.PLAIN -> Modifier.material(Part.CONTROL, shape)
                 Weight.QUIET -> Modifier
             })
             .defaultMinSize(minHeight = if (small) 30.dp else 38.dp).padding(horizontal = if (small) 9.dp else if (weight == Weight.QUIET) 12.dp else 18.dp, vertical = if (small) 5.dp else 8.dp),
@@ -62,8 +60,8 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface)
     Box(
         Modifier.padding(vertical = 3.dp)
-            .selectable(on, null, touch(CircleShape, if (on) colors.onPrimary else colors.primary), role = Role.Checkbox, onClick = onClick)
-            .background(back, CircleShape).border(1.dp, if (on) Color.Transparent else colors.outlineVariant, CircleShape)
+            .selectable(on, null, touch(MaterialTheme.shapes.control, if (on) colors.onPrimary else colors.primary), role = Role.Checkbox, onClick = onClick)
+            .material(if (on) Part.STRONG else Part.CONTROL, color = back)
             .defaultMinSize(minHeight = 34.dp).padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
@@ -77,6 +75,9 @@ private const val NOWHERE = -10_000f
 fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, small: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val still = LocalStill.current
+    // As much rounder as it is smaller, so both edges run beside each other.
+    val round = (LocalRounding.current.control - 4.dp).coerceAtLeast(4.dp)
+    val shape = remember(round) { RoundedCornerShape(round) }
     val spots = remember { mutableStateMapOf<T, Pair<Float, Float>>() }
     val left = remember { Animatable(NOWHERE) }
     val width = remember { Animatable(0f) }
@@ -89,15 +90,15 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
         }
     }
     Row(
-        modifier.background(LocalSea.current.card, CircleShape).border(1.dp, colors.outlineVariant, CircleShape).padding(if (small) 3.dp else 4.dp)
-            .drawBehind { if (left.value != NOWHERE) drawRoundRect(colors.primary, Offset(left.value, 0f), Size(width.value, size.height), CornerRadius(size.height / 2)) }
+        modifier.material(Part.TRACK).padding(if (small) 3.dp else 4.dp)
+            .drawBehind { if (left.value != NOWHERE) drawRoundRect(colors.primary, Offset(left.value, 0f), Size(width.value, size.height), CornerRadius(round.toPx())) }
             .selectableGroup(),
     ) {
         options.forEach { (value, name) ->
             val ink by animateColorAsState(if (value == selected) colors.onPrimary else colors.onSurface)
             Box(
                 Modifier.onPlaced { spots[value] = it.positionInParent().x to it.size.width.toFloat() }
-                    .selectable(value == selected, null, touch(CircleShape, if (value == selected) colors.onPrimary else colors.primary), role = role) { onSelect(value) }
+                    .selectable(value == selected, null, touch(shape, if (value == selected) colors.onPrimary else colors.primary), role = role) { onSelect(value) }
                     .defaultMinSize(minHeight = if (small) 26.dp else 32.dp).padding(horizontal = if (small) 11.dp else 16.dp, vertical = if (small) 3.dp else 6.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(name, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }

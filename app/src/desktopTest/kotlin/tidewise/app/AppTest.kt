@@ -1,15 +1,14 @@
 package tidewise.app
 
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,7 +21,10 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDateTime
+import tidewise.core.Corners
+import tidewise.core.Design
 import tidewise.core.PlannerState
 import tidewise.core.Settings
 import tidewise.core.Water
@@ -78,9 +80,9 @@ class AppTest : AppTesting() {
     @Test
     fun editingAndUndoingADelete() = start("call sam") { model ->
         onNodeWithText("Call sam").performScrollTo().performClick()
-        onNode(hasText("What") and hasSetTextAction()).performTextReplacement("Call Alex")
-        onNode(hasText("Day") and hasSetTextAction()).performTextReplacement("fri")
-        onNode(hasText("Time") and hasSetTextAction()).performTextReplacement("3pm")
+        onNode(hasContentDescription("What") and hasSetTextAction()).performTextReplacement("Call Alex")
+        onNode(hasContentDescription("Day") and hasSetTextAction()).performTextReplacement("fri")
+        onNode(hasContentDescription("Time") and hasSetTextAction()).performTextReplacement("3pm")
         onNodeWithText("Save").performScrollTo().performClick()
         val changed = model.state.tasks.single()
         assertEquals("Call Alex" to today.plusDays(5), changed.title to changed.date)
@@ -120,11 +122,12 @@ class AppTest : AppTesting() {
     }
 
     @Test
-    fun themeAndGlassCanBeChosen() = start { model ->
+    fun themeDesignAndCornersCanBeChosen() = start { model ->
         onNodeWithText("Settings").performClick()
         onNodeWithText("Kelp forest").performClick()
-        onNodeWithText("Glass").performClick()
-        assertEquals(Water.KELP to false, model.state.settings.run { water to glass })
+        onNodeWithText("Clay").performScrollTo().performClick()
+        onNodeWithText("Slightly round").performScrollTo().performClick()
+        assertEquals(Triple(Water.KELP, Design.CLAY, Corners.SLIGHT), model.state.settings.run { Triple(water, design, corners) })
     }
 
     @Test

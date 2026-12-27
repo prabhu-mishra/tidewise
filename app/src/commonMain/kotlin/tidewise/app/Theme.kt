@@ -1,10 +1,9 @@
 package tidewise.app
 
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -19,8 +18,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import tidewise.core.Corners
+import tidewise.core.Design
 import tidewise.core.Water
 
 /** A base colour, and one accent each for low, middle and high tide. */
@@ -68,7 +68,7 @@ fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
             ),
             SeaColors(
                 sky = lerp(colors.base, colors.high, 0.07f), sea = lerp(colors.base, colors.high, 0.30f), sun = lerp(colors.base, colors.middle, 0.35f),
-                tint = lifted(0.045f).copy(alpha = 0.60f), edge = Color.White.copy(alpha = 0.26f), card = Color.White.copy(alpha = 0.075f), link = accent,
+                tint = lifted(0.045f).copy(alpha = 0.70f), edge = Color.White.copy(alpha = 0.26f), card = Color.White.copy(alpha = 0.075f), link = accent,
             ),
         )
     } else {
@@ -76,7 +76,7 @@ fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
         Look(
             lightColorScheme(
                 primary = accent, onPrimary = Color.White, inversePrimary = paletteOf(water, true).accent(energy),
-                primaryContainer = over(0.18f), onPrimaryContainer = text,
+                primaryContainer = lerp(Color.White, paletteOf(water, true).accent(energy), 0.36f), onPrimaryContainer = text,
                 background = base, onBackground = text, surface = base, onSurface = text,
                 surfaceVariant = over(0.06f), onSurfaceVariant = Color(0xFF414E51),
                 surfaceContainer = over(0.055f), surfaceContainerHigh = Color.White, surfaceContainerHighest = over(0.10f),
@@ -132,11 +132,45 @@ fun OnWater(content: @Composable () -> Unit) = Within(LocalLooks.current.water, 
 @Composable
 fun OnCard(sunken: Boolean, layer: Int, content: @Composable () -> Unit) {
     val looks = LocalLooks.current
-    val look = remember(looks, sunken, layer) {
-        (if (sunken) looks.water else looks.page.onPaper(looks.water.scheme.primary, looks.depths.first(), looks.dark))
-            .let { it.copy(sea = it.sea.copy(card = it.sea.card.compositeOver(looks.depths[layer]))) }
+    val design = LocalDesign.current
+    val look = remember(looks, design, sunken, layer) { looks.card(design, sunken, layer) }
+    CompositionLocalProvider(LocalDepth provides Depth(layer, looks.depths[layer])) { Within(look, true, content) }
+}
+
+fun Looks.card(design: Design, sunken: Boolean, layer: Int): Look {
+    val depth = depths[layer]
+    val own = page.onPaper(water.scheme.primary, depths.first(), dark)
+    fun Look.of(card: Color, done: Color = scheme.surfaceContainer, important: Color = scheme.primaryContainer) =
+        copy(scheme = scheme.copy(surfaceContainer = done, primaryContainer = important), sea = sea.copy(card = card))
+    return when (design) {
+        Design.PAPER -> (if (sunken) water else own).let { it.of(it.sea.card.compositeOver(depth)) }
+        // The water is drawn behind these, so they can let it through.
+        Design.GLASS -> when {
+            sunken -> water.of(Color.White.copy(alpha = 0.085f))
+            dark -> own.of(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.04f), own.scheme.primaryContainer.copy(alpha = 0.72f))
+            else -> own.of(lerp(Color.White, surface, 0.10f).copy(alpha = 0.86f), lerp(Color.White, surface, 0.16f).copy(alpha = 0.80f), own.scheme.primaryContainer.copy(alpha = 0.92f))
+        }
+        Design.CLAY -> when {
+            sunken -> water.of(lerp(depth, Color.White, 0.13f))
+            dark -> own.of(lerp(depth, Color.White, 0.13f), lerp(depth, Color.White, 0.06f), lerp(own.scheme.primaryContainer, Color.White, 0.03f))
+            else -> own.of(lerp(Color.White, surface, 0.14f), lerp(Color.White, surface, 0.32f))
+        }
     }
-    Within(look, true, content)
+}
+
+/** The page as each design needs it. By day, glass and clay have milky colours of the same water. */
+fun Look.madeOf(design: Design, water: Water, dark: Boolean): Look {
+    val bright = paletteOf(water, dark = true)
+    fun milky(color: Color, part: Float) = lerp(Color.White, color, part)
+    if (design == Design.PAPER || design == Design.GLASS && dark) return this
+    if (design == Design.GLASS) return copy(scheme.copy(surfaceContainer = milky(bright.high, 0.10f)), sea.copy(sky = milky(bright.high, 0.20f), sea = milky(bright.high, 0.58f), sun = milky(bright.middle, 0.75f)))
+    return if (dark) copy(
+        scheme = scheme.copy(surfaceContainer = lerp(scheme.background, sea.sea, 0.62f)),
+        sea = sea.copy(card = Color.White.copy(alpha = 0.07f)),
+    ) else copy(
+        scheme = scheme.copy(surfaceContainer = milky(bright.high, 0.27f), background = milky(bright.high, 0.16f)),
+        sea = sea.copy(sky = milky(bright.high, 0.16f), sea = milky(bright.high, 0.52f), sun = milky(bright.middle, 0.70f), card = Color.White.copy(alpha = 0.74f)),
+    )
 }
 
 fun Look.onPaper(accent: Color, layer: Color, dark: Boolean) =
@@ -145,7 +179,7 @@ fun Look.onPaper(accent: Color, layer: Color, dark: Boolean) =
 
 @Composable
 private fun Within(look: Look, wet: Boolean, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = look.scheme, shapes = shapes, typography = type) {
+    MaterialTheme(colorScheme = look.scheme, typography = type) {
         CompositionLocalProvider(LocalSea provides look.sea, LocalWet provides wet, LocalContentColor provides look.scheme.onSurface, content = content)
     }
 
@@ -184,13 +218,10 @@ private val type = Typography(
     labelLarge = text(15.5f, 20f, FontWeight.Medium), labelMedium = text(14f, 18f, FontWeight.Medium), labelSmall = text(13f, 17f, FontWeight.Medium),
 )
 
-private val shapes = Shapes(
-    small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(28.dp),
-)
-
 @Composable
-fun TideTheme(look: Look, still: Boolean, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = look.scheme, shapes = shapes, typography = type) {
-        CompositionLocalProvider(LocalSea provides look.sea, LocalStill provides still, content = content)
+fun TideTheme(look: Look, still: Boolean, design: Design = Design.GLASS, corners: Corners = Corners.MATCH, content: @Composable () -> Unit) {
+    val rounding = roundingOf(design, corners)
+    MaterialTheme(colorScheme = look.scheme, shapes = remember(rounding) { rounding.shapes() }, typography = type) {
+        CompositionLocalProvider(LocalSea provides look.sea, LocalStill provides still, LocalDesign provides design, LocalRounding provides rounding, content = content)
     }
+}

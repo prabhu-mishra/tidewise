@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import kotlinx.datetime.LocalTime
+import tidewise.core.Design
 import tidewise.core.Water
 import tidewise.core.daylight
 import kotlin.test.Test
@@ -71,6 +72,49 @@ class ThemeTest {
                     val card = sea.card.compositeOver(panel)
                     check("small on card, $name over $place", c.onSurfaceVariant, card)
                     check("text on card, $name over $place", c.onSurface, card)
+                }
+            }
+        }
+        assertTrue(problems.isEmpty(), problems.entries.joinToString("\n", "\n") { "${it.key}: ${it.value}" })
+    }
+
+    /** Every design, against the darkest and the brightest that can be behind the words: a layer, beams of light, a bright edge and the glint. */
+    @Test
+    fun wordsAreReadableInEveryDesign() {
+        val problems = sortedMapOf<String, Float>()
+        fun Color.lit(part: Float) = Color.White.copy(alpha = part).compositeOver(this)
+        for (design in Design.entries) for (water in Water.entries) for (dark in listOf(true, false)) for (energy in 0..100 step 5) {
+            fun check(name: String, text: Color, back: Color) {
+                val ratio = contrast(text, back)
+                if (ratio < 4.5f) problems.merge("$design $water dark=$dark $name", ratio, ::minOf)
+            }
+            val glass = design == Design.GLASS
+            val page = lookFor(water, energy.toFloat(), dark).madeOf(design, water, dark)
+            val looks = Looks(page, lookFor(water, energy.toFloat(), true).onWater(), depths(water, dark), surfaceOf(water, dark), dark)
+            val front = if (glass) listOf(0f, SHEEN / 2 + GLOW) else listOf(0f)
+            for (layer in 0 until LAYERS) for (beam in if (glass) listOf(0f, 1.15f * RAY * lightAt(layer)) else listOf(0f)) {
+                val behind = looks.depths[layer].lit(beam)
+                check("name of layer $layer", looks.water.scheme.onSurface, behind)
+                check("small on layer $layer", looks.water.scheme.onSurfaceVariant, behind)
+                for (sunken in listOfNotNull(false, true.takeIf { layer > 0 })) looks.card(design, sunken, layer).let { (c, sea) ->
+                    for (shine in front) for ((name, card) in listOfNotNull("card" to sea.card, ("done" to c.surfaceContainer).takeIf { !sunken }, ("important" to c.primaryContainer).takeIf { !sunken })) {
+                        val back = card.compositeOver(behind).lit(shine)
+                        check("text on $name, sunken=$sunken", c.onSurface, back)
+                        check("small on $name, sunken=$sunken", c.onSurfaceVariant, back)
+                    }
+                }
+            }
+            val (c, sea) = page
+            for (shine in front) check("button", c.onPrimary, c.primary.lit(shine))
+            for ((place, plain) in mapOf("sky" to sea.sky, "sea" to sea.sea, "sun" to sea.sun)) for (beam in if (glass) listOf(0f, 1.15f * RAY * DRY_LIGHT) else listOf(0f)) {
+                val behind = plain.lit(beam)
+                check("headline on $place", c.onBackground, behind)
+                val panel = if (glass) sea.tint.compositeOver(behind) else c.surfaceContainer
+                for (shine in front) for ((name, back) in mapOf("panel" to panel, "card" to sea.card.compositeOver(if (glass) sea.tint.compositeOver(panel) else panel), "button" to sea.card.compositeOver(panel))) {
+                    check("text on $name over $place", c.onSurface, back.lit(shine))
+                    check("small on $name over $place", c.onSurfaceVariant, back.lit(shine))
+                    // Words in this colour only lie straight on a panel.
+                    if (name == "panel") check("accent on $name over $place", c.primary, back.lit(shine))
                 }
             }
         }

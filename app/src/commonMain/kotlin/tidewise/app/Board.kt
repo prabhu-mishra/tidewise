@@ -4,6 +4,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ fun Board(
     footer: @Composable (Column) -> Unit,
     card: @Composable (Column, Task) -> Unit,
     modifier: Modifier = Modifier,
-) = Days(columns, gliding, { Box(Modifier.glass()) }, header, footer, card, modifier) { bySlot, constraints ->
+) = Days(columns, gliding, { Box(Modifier.material(Part.PANEL)) }, header, footer, card, modifier) { bySlot, constraints ->
     val gap = 12.dp.roundToPx()
     val inset = 12.dp.roundToPx()
     val between = 8.dp.roundToPx()

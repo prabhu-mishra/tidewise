@@ -3,7 +3,6 @@ package tidewise.app
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -19,6 +18,7 @@ import kotlinx.datetime.LocalDateTime
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assume.assumeTrue
 import tidewise.core.DayCare
+import tidewise.core.Design
 import tidewise.core.Gift
 import tidewise.core.Mood
 import tidewise.core.PlannerState
@@ -132,6 +132,22 @@ class Gallery {
         }
     }
 
+    /** Every design on the screens that differ most. */
+    @Test
+    fun designs() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            for (design in Design.entries) for (dark in listOf(true, false)) {
+                val look = Settings(theme = if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT, design = design)
+                val name = "${design.name.lowercase()}-${if (dark) "dark" else "light"}"
+                draw("design-$name", model(55, look), 1240, 900) { scene, _ -> scene.sendPointerEvent(PointerEventType.Move, Offset(420f, 560f)); clock(100) }
+                draw("design-week-$name", model(55, look), 1240, 900) { scene, _ -> scene.click(1240f - 318f, 40f); clock(900) }
+                draw("design-settings-$name", model(55, look), 1240, 1100) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
+                draw("design-editor-$name", model(55, look), 1000, 900) { scene, _ -> scene.click(260f, 592f); clock(900) }
+            }
+        }
+    }
+
     @Test
     fun screens() {
         assumeTrue(folder != null)
@@ -191,7 +207,7 @@ class Gallery {
             draw("empty-head", model(60, dark), 1240, 900) { scene, _ ->
                 scene.click(1147f, 491f); clock(900)
             }
-            draw("solid", model(15, dark.copy(glass = false)))
+            draw("solid", model(15, dark.copy(design = Design.PAPER)))
             draw("narrow", model(15, dark), 520, 1000)
             draw("tap-done", model(100, dark), 1240, 1000) { scene, save ->
                 scene.click(206f, 555f)
@@ -206,12 +222,15 @@ class Gallery {
     fun changing() {
         assumeTrue(folder != null)
         onWindowThread {
-            val model = model(100, Settings(theme = ThemeChoice.LIGHT))
-            for (n in 0..13) model.addText(listOf("sort the photos", "write to anna", "fix the bike 45 min", "pay the bill 5 min")[n % 4] + " $n")
-            model.note = null
-            draw("change-end", model, 1240, 1400) { _, save ->
-                clock(1200); save("change-100")
-                for (energy in listOf(55, 20, 100)) { model.setEnergy(energy); clock(200); save("change-to-$energy-early"); clock(300); save("change-to-$energy-half"); clock(1800); save("change-to-$energy") }
+            for (design in Design.entries) {
+                val name = design.name.lowercase()
+                val model = model(100, Settings(theme = ThemeChoice.LIGHT, design = design))
+                for (n in 0..13) model.addText(listOf("sort the photos", "write to anna", "fix the bike 45 min", "pay the bill 5 min")[n % 4] + " $n")
+                model.note = null
+                draw("change-$name-end", model, 1240, 1400) { _, save ->
+                    clock(1200); save("change-$name-100")
+                    for (energy in listOf(55, 20, 100)) { model.setEnergy(energy); clock(200); save("change-$name-$energy-early"); clock(300); save("change-$name-$energy-half"); clock(1800); save("change-$name-$energy") }
+                }
             }
         }
     }
@@ -239,22 +258,24 @@ class Gallery {
         assumeTrue(folder != null)
         onWindowThread {
             val lines = List(100) { "task number $it " + listOf("10 min", "30 min", "1h", "2h")[it % 4] + if (it % 3 == 0) " in the house" else "" }
-            val state = lines.foldIndexed(PlannerState(lastDay = today, settings = Settings(theme = ThemeChoice.DARK))) { i, state, line ->
-                state.add(readTask(line, today, "t$i")!!.let { if (i < 60) it else it.copy(date = today.plusDays(i % 5)) })
+            val report = Design.entries.map { design ->
+                val state = lines.foldIndexed(PlannerState(lastDay = today, settings = Settings(theme = ThemeChoice.DARK, design = design))) { i, state, line ->
+                    state.add(readTask(line, today, "t$i")!!.let { if (i < 60) it else it.copy(date = today.plusDays(i % 5)) })
+                }
+                val model = AppModel(state, today)
+                ImageComposeScene(1240, 900, Density(1f)) { App(model, computer) }.use { scene ->
+                    var now = 0L
+                    fun frame(): Double { val start = System.nanoTime(); scene.render(now); now += 16_000_000; return (System.nanoTime() - start) / 1e6 }
+                    repeat(3) { for (energy in listOf(15, 100)) { model.setEnergy(energy); repeat(60) { frame() } } }
+                    model.setEnergy(15)
+                    val frames = List(60) { frame() }
+                    val calm = List(60) { frame() }
+                    "$design moving: first %.1f, usual %.1f, slowest later %.1f ms. calm: usual %.1f ms\n".format(frames[0], frames.sorted()[30], frames.drop(2).max(), calm.sorted()[30])
+                }
             }
-            ImageComposeScene(1240, 900, Density(1f)) { App(remember { AppModel(state, today) }.also { shown = it }, computer) }.use { scene ->
-                var now = 0L
-                fun frame(): Double { val start = System.nanoTime(); scene.render(now); now += 16_000_000; return (System.nanoTime() - start) / 1e6 }
-                repeat(3) { for (energy in listOf(15, 100)) { shown!!.setEnergy(energy); repeat(60) { frame() } } }
-                shown!!.setEnergy(15)
-                val frames = List(60) { frame() }
-                val calm = List(60) { frame() }
-                folder!!.resolve("frames.txt").toFile().writeText("moving: first %.1f, usual %.1f, slowest later %.1f ms. calm: usual %.1f ms\n".format(frames[0], frames.sorted()[30], frames.drop(2).max(), calm.sorted()[30]))
-            }
+            folder!!.resolve("frames.txt").toFile().writeText(report.joinToString(""))
         }
     }
-
-    private var shown: AppModel? = null
 
     @Test
     fun gifts() {

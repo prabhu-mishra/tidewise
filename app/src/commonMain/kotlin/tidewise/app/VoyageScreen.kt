@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -92,7 +92,7 @@ private class Route(width: Float, val rowHeight: Float, columns: Int, dp: Float)
 
 @Composable
 private fun Chart(voyage: Voyage) = BoxWithConstraints(
-    Modifier.fillMaxWidth().glass().semantics {
+    Modifier.fillMaxWidth().material(Part.PANEL).clip(MaterialTheme.shapes.large).semantics {
         contentDescription = "Sea chart. Found: ${voyage.found.joinToString { it.label() }.ifEmpty { "nothing yet" }}. Next: ${voyage.next?.label() ?: "the open sea"}"
     },
 ) {
@@ -171,7 +171,7 @@ private fun Bottles(model: AppModel) = Panel("Message in a bottle") {
     var text by remember { mutableStateOf("") }
     var days by remember { mutableStateOf(30) }
     Text("Write something to yourself. It washes up on the day you choose.")
-    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().height(110.dp), shape = MaterialTheme.shapes.medium, placeholder = { Text("Dear me") })
+    Field(text, { text = it }, hint = "Dear me", tall = 110.dp)
     FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Segments(listOf(7 to "In a week", 30 to "In a month", 91 to "In 3 months", 365 to "In a year"), days, { days = it }, small = true)
         Action("Throw it in", { model.throwBottle(text, today.plusDays(days)); text = "" }, enabled = text.isNotBlank(), weight = Weight.STRONG)
@@ -197,7 +197,7 @@ private fun Bottles(model: AppModel) = Panel("Message in a bottle") {
 fun Washed(model: AppModel) {
     val open = model.reading?.let { id -> model.state.bottles.firstOrNull { it.id == id } }
     val bottle = open ?: model.state.washedUp(model.today).firstOrNull() ?: return
-    Row(Modifier.fillMaxWidth().glass().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(Modifier.fillMaxWidth().material(Part.PANEL).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         BottleShape(open = open != null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (open == null) "A bottle washed up" else "From you, ${bottle.age(model.today)}", style = MaterialTheme.typography.titleMedium)

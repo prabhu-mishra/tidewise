@@ -2,10 +2,7 @@ package tidewise.app
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,7 +27,7 @@ fun EmptyHead(today: LocalDate, onAdd: (List<Task>) -> Unit, onClose: () -> Unit
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     Text("Add a whole list", style = MaterialTheme.typography.headlineMedium)
-    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().height(190.dp).focusRequester(first), shape = MaterialTheme.shapes.medium, placeholder = { Text("One thing on each line. Order does not matter.") })
+    Field(text, { text = it }, hint = "One thing on each line. Order does not matter.", tall = 190.dp, inner = Modifier.focusRequester(first))
     tasks.forEach { task ->
         Text("${task.title}: ${task.reading(today)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

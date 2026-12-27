@@ -15,19 +15,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,25 +38,27 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import tidewise.core.Design
 import tidewise.core.Level
 import tidewise.core.Task
 import tidewise.core.daylight
@@ -69,6 +68,9 @@ import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.suggestions
 import tidewise.core.timesThisWeek
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 fun inDayOrder(settling: Set<String>) = compareBy<Task>({ it.done && it.id !in settling }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
 
@@ -103,14 +105,14 @@ fun TodayScreen(
     val phase = remember { mutableFloatStateOf(0f) }
     val sky = rememberSky(state.settings.skyFollowsClock, now)
 
-    Column(Modifier.fillMaxWidth().heightIn(min = height).background(looks.depths.last())) {
+    CompositionLocalProvider(LocalDrift provides phase) { Column(Modifier.fillMaxWidth().heightIn(min = height).background(looks.depths.last())) {
         Box {
             TideControl(shownEnergy, energy, model.finished, model.added, model.gesture, sky, looks.depths.first(), looks.surface, looks.water.scheme.primary, if (roomy) 150.dp else 206.dp, breath, phase, { model.act(Pose.WAVE) }, model::setEnergy,
                 Modifier.fillMaxWidth().height(if (roomy) 300.dp else 360.dp).clipToBounds())
             Box(Modifier.padding(horizontal = side, vertical = 20.dp)) { top(sky.ink) }
         }
         OnWater {
-            Column(Modifier.fillMaxWidth().background(looks.depths.first()).padding(horizontal = side).padding(top = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box { DeepWater(0, Modifier.matchParentSize(), first = true); Column(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Text(if (breath == null) levelOf(energy).line() else if (breath.inwards) "Breathe in" else "Breathe out", Modifier.semantics { if (breath != null) liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     Segments(listOf(Level.LOW to "Low tide", Level.MEDIUM to "Mid tide", Level.HIGH to "High tide"), levelOf(energy), { level ->
@@ -122,7 +124,7 @@ fun TodayScreen(
                 QuickAdd(model, quickAdd, onEmpty)
                 val missed = state.missed(today)
                 if (missed.isNotEmpty()) Missed(missed, model, onOpen)
-            }
+            } }
         }
         Layers(
             columns = columns,
@@ -143,7 +145,7 @@ fun TodayScreen(
         )
         Spacer(Modifier.weight(1f))
         Seabed(Modifier.fillMaxWidth().height(110.dp))
-    }
+    } }
 }
 
 /** [air] goes from 0 to 1 and back. */
@@ -190,19 +192,34 @@ private fun rememberSky(followsClock: Boolean, now: () -> LocalDateTime): SkyLoo
 
 /** One layer. Its upper edge is a wave that lies over the layer above. */
 @Composable
-private fun DeepWater(index: Int) {
+private fun DeepWater(index: Int, modifier: Modifier = Modifier, first: Boolean = false) {
     val color = LocalLooks.current.depths[index]
-    Canvas(Modifier) {
+    val design = LocalDesign.current
+    val light = LocalLight.current
+    val drift = LocalDrift.current
+    var at by remember { mutableStateOf(Offset.Zero) }
+    Canvas(modifier.onGloballyPositioned { at = it.positionInRoot() }) {
         drawRect(color)
+        if (design == Design.GLASS) clipRect {
+            translate(-at.x, -at.y) { underwater(light, drift.floatValue, lightAt(index), at, size) }
+            // Below the open sea the beams begin softly.
+            if (first) drawRect(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), endY = 90.dp.toPx()))
+        }
         if (index == 0) return@Canvas
         val swell = Swell(0f, 7.dp.toPx(), index * 1.7f, 1.4f, size.width)
-        drawPath(Path().apply {
+        fun edge(down: Float) = Path().apply {
             moveTo(0f, 14.dp.toPx())
             var x = 0f
-            while (x < size.width + 8f) { lineTo(x.coerceAtMost(size.width), swell.y(x)); x += 8f }
+            while (x < size.width + 8f) { lineTo(x.coerceAtMost(size.width), swell.y(x) + down); x += 8f }
             lineTo(size.width, 14.dp.toPx())
             close()
-        }, color)
+        }
+        // Slabs of clay lie on each other: a soft shade above, and light on the edge.
+        if (design == Design.CLAY) {
+            for (n in 1..4) drawPath(edge(-n * 2.dp.toPx()), Color.Black, alpha = 0.07f)
+            drawPath(edge(0f), lerp(color, Color.White, 0.22f))
+            drawPath(edge(2.5.dp.toPx()), color)
+        } else drawPath(edge(0f), color)
     }
 }
 
@@ -272,18 +289,10 @@ fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = nu
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(text, model.today) { readTask(text, model.today, "preview") }
     fun add() { if (model.addText(text)) { text = ""; onAdded() } }
-    Column(if (LocalWet.current) Modifier else Modifier.glass().padding(16.dp)) {
+    Column(if (LocalWet.current) Modifier else Modifier.material(Part.PANEL).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it }, singleLine = true,
-                placeholder = { Text("What's on your mind? Try: dentist tue 9am") },
-                shape = MaterialTheme.shapes.medium,
-                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = LocalSea.current.card, focusedContainerColor = LocalSea.current.card),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { add() }),
-                modifier = Modifier.weight(1f).focusRequester(focus),
-            )
-            Action("Add", ::add, Modifier.height(48.dp), enabled = found != null, weight = Weight.STRONG)
+            Field(text, { text = it }, Modifier.weight(1f), hint = "What's on your mind? Try: dentist tue 9am", onDone = ::add, inner = Modifier.focusRequester(focus))
+            Action("Add", ::add, Modifier.height(FIELD), enabled = found != null, weight = Weight.STRONG)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, top = 6.dp)) {
         Text(
@@ -302,7 +311,7 @@ fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = nu
 
 @Composable
 private fun Missed(tasks: List<Task>, model: AppModel, onOpen: (Task) -> Unit) {
-    Column(Modifier.fillMaxWidth().glass().padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().material(Part.PANEL).padding(horizontal = 20.dp, vertical = 14.dp)) {
             Text("Missed", style = MaterialTheme.typography.titleMedium)
             tasks.forEach { task ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -318,7 +327,7 @@ private fun Missed(tasks: List<Task>, model: AppModel, onOpen: (Task) -> Unit) {
 @Composable
 fun DayHeader(column: Column, today: LocalDate) {
     val left = column.tasks.filter { !it.done }.sumOf { it.minutes }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 3.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(4.dp)) {
         Text(if (column.date == today) "Today" else column.date.weekday().take(3) + " " + column.date.day,
             style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).alignByBaseline())
         if (left > 0) Text(minutesLabel(left), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

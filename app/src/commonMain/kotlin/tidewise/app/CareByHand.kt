@@ -7,8 +7,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,8 +85,8 @@ fun Shell(cups: Int, onDrink: () -> Unit) {
     // It fills while it is under water, and is full from the eighth cup.
     val full by animateFloatAsState((cups / 8f).coerceAtMost(1f), if (still) snap() else tween(260, delayMillis = 260))
     Row(
-        Modifier.clickable(null, touch(CircleShape), role = Role.Button, onClickLabel = "Drink a cup", onClick = onDrink)
-            .clip(CircleShape).background(LocalSea.current.card).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+        Modifier.clickable(null, touch(MaterialTheme.shapes.control), role = Role.Button, onClickLabel = "Drink a cup", onClick = onDrink)
+            .material(Part.CONTROL).clip(MaterialTheme.shapes.control)
             .padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -170,8 +167,8 @@ fun Blanket(sleep: Sleep?, turn: FloatState, onSleep: (Sleep?) -> Unit) {
                 }
                 true
             }
-            .indication(interactions, touch(CircleShape)).focusable(interactionSource = interactions)
-            .clip(CircleShape).background(LocalSea.current.card).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .indication(interactions, touch(MaterialTheme.shapes.control)).focusable(interactionSource = interactions)
+            .material(Part.CONTROL).clip(MaterialTheme.shapes.control)
             .padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

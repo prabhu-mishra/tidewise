@@ -136,7 +136,7 @@ private fun Water(value: Int, dark: Boolean) =
 
 @Composable
 fun Panel(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().glass().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().material(Part.PANEL).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         content()
     }

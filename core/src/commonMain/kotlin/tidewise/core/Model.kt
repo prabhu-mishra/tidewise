@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 5
+const val STATE_VERSION = 6
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -51,6 +51,14 @@ enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 @Serializable
 enum class Water { LAGOON, KELP, SALT, GLOW, FOG }
 
+/** What cards, panels and buttons are made of. */
+@Serializable
+enum class Design { GLASS, CLAY, PAPER }
+
+/** How round everything is. */
+@Serializable
+enum class Corners { MATCH, SLIGHT, ROUND, FULL }
+
 /** What to hear while focusing. */
 @Serializable
 enum class Ambience { NONE, RAIN, SEA, NIGHT }
@@ -62,7 +70,8 @@ data class Settings(
     val lowBudget: Int = 45,
     val reducedMotion: Boolean = false,
     val water: Water = Water.LAGOON,
-    val glass: Boolean = true,
+    val design: Design = Design.GLASS,
+    val corners: Corners = Corners.MATCH,
     val reminders: Boolean = true,
     /** Minutes before the start. */
     val remindBefore: Int = 10,

@@ -1,13 +1,16 @@
 package tidewise.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.Ambience
 import tidewise.core.Care
+import tidewise.core.Corners
+import tidewise.core.Design
 import tidewise.core.REMIND_CHOICES
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
@@ -70,7 +76,14 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                 listOf(ThemeChoice.SYSTEM to "Match system", ThemeChoice.LIGHT to "Light", ThemeChoice.DARK to "Dark"),
                 settings.theme, { choice -> model.settings { it.copy(theme = choice) } },
             )
-            Option("Glass", "Frosted panels with the sea behind them.", settings.glass) { on -> model.settings { it.copy(glass = on) } }
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Design.entries.forEach { design -> Sample(design, settings.corners, settings.design == design) { model.settings { it.copy(design = design) } } }
+            }
+            Text("Corners")
+            Segments(
+                listOf(Corners.MATCH to "Match the design", Corners.SLIGHT to "Slightly round", Corners.ROUND to "Round", Corners.FULL to "Fully round"),
+                settings.corners, { choice -> model.settings { it.copy(corners = choice) } },
+            )
             Option("Sky follows the clock", "Sunrise, day, sunset and stars on Today. Off keeps it at midday.", settings.skyFollowsClock) { on -> model.settings { it.copy(skyFollowsClock = on) } }
             Option("Reduce motion", if (model.desktopStill) "On, because your desktop asks for it." else "Stops the water, the rings and the gliding cards.", model.still, enabled = !model.desktopStill) { on -> model.settings { it.copy(reducedMotion = on) } }
         }
@@ -113,6 +126,37 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             }
             Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+5 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** A small panel with a box and a button, made of what it stands for. */
+@Composable
+private fun Sample(design: Design, corners: Corners, on: Boolean, onClick: () -> Unit) {
+    val rounding = roundingOf(design, corners)
+    val shapes = remember(rounding) { rounding.shapes() }
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.selectable(on, null, touch(MaterialTheme.shapes.medium), role = Role.RadioButton, onClick = onClick).padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CompositionLocalProvider(LocalDesign provides design, LocalRounding provides rounding) {
+            MaterialTheme(shapes = shapes) {
+                Box(Modifier.size(172.dp, 104.dp).clip(MaterialTheme.shapes.medium).border(if (on) 3.dp else 1.dp, if (on) colors.onSurface else colors.outlineVariant, MaterialTheme.shapes.medium)) {
+                    Canvas(Modifier.matchParentSize()) {
+                        drawRect(colors.background)
+                        wave(size.height * 0.42f, 5.dp.toPx(), 1f, colors.primary.copy(alpha = 0.55f))
+                    }
+                    Column(Modifier.matchParentSize().padding(14.dp).material(Part.PANEL).padding(12.dp), Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.fillMaxWidth().height(22.dp).material(Part.FIELD))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(54.dp, 22.dp).material(Part.STRONG))
+                            Box(Modifier.size(54.dp, 22.dp).material(Part.CONTROL))
+                        }
+                    }
+                }
+            }
+        }
+        Text(design.label(), style = MaterialTheme.typography.bodySmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
     }
 }
 

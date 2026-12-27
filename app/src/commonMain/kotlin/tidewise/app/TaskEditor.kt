@@ -9,16 +9,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +31,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.datetime.LocalDate
@@ -94,20 +91,17 @@ fun TaskEditor(task: Task, isNew: Boolean, today: LocalDate, onSave: (Task) -> U
 
     Sheet(onClose) {
         Text(if (isNew) "New task" else "Change it", style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().focusRequester(first), label = { Text("What") }, singleLine = true)
+        Field(title, { title = it }, name = "What", inner = Modifier.focusRequester(first))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(dateText, { dateText = it }, Modifier.weight(1.3f), label = { Text("Day") }, singleLine = true, isError = date == null,
-                supportingText = { Text(date?.label(today) ?: "Try fri or jan 5") })
-            OutlinedTextField(timeText, {
+            Field(dateText, { dateText = it }, Modifier.weight(1.3f), name = "Day", wrong = date == null, help = date?.label(today) ?: "Try fri or jan 5")
+            Field(timeText, {
                 val before = readTime(timeText, today)
                 timeText = it
                 val now = readTime(it, today)
                 if (before == null && now != null) fixed = true
                 if (it.isBlank()) fixed = false
-            }, Modifier.weight(1f), label = { Text("Time") }, singleLine = true, isError = !timeIsFine,
-                supportingText = { Text(if (timeIsFine) "Optional" else "Try 3pm or 15:00") })
-            OutlinedTextField(minutesText, { minutesText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text("Minutes") },
-                singleLine = true, isError = minutes == null, supportingText = { Text("5 to 600") })
+            }, Modifier.weight(1f), name = "Time", wrong = !timeIsFine, help = if (timeIsFine) "Optional" else "Try 3pm or 15:00")
+            Field(minutesText, { minutesText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), name = "Minutes", wrong = minutes == null, help = "5 to 600")
         }
         Choice("Effort") {
             Effort.entries.forEach { Pill(it.label(), effort == it, { effort = it }) }
@@ -149,9 +143,8 @@ fun TaskEditor(task: Task, isNew: Boolean, today: LocalDate, onSave: (Task) -> U
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(stepText, { stepText = it }, Modifier.weight(1f), placeholder = { Text("The first small thing to do") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { addStep() }))
-            Action("Add step", ::addStep, enabled = stepText.isNotBlank())
+            Field(stepText, { stepText = it }, Modifier.weight(1f), hint = "The first small thing to do", onDone = ::addStep)
+            Action("Add step", ::addStep, Modifier.height(FIELD), enabled = stepText.isNotBlank())
         }
         Mark("Important", "Chosen first on a lighter day", important) { important = it }
         Mark("Stays put", "Never moved, like an appointment", fixed) { fixed = it }
@@ -178,7 +171,7 @@ fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Di
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Choice(name: String, chips: @Composable () -> Unit) = Column {
+private fun Choice(name: String, chips: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
 }

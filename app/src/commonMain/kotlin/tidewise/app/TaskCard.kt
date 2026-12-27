@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -43,11 +44,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import tidewise.core.Step
+import tidewise.core.Task
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import tidewise.core.Step
-import tidewise.core.Task
 
 /** [times] is how often a repeating task was done this week. [waiting] marks a task from today that is only suggested for this day. A [fresh] card grows into place. */
 @Composable
@@ -67,10 +68,9 @@ fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> U
             .clickable(null, touch(shape), onClick = onOpen)
             .then(when {
                 // Solid, because it glides over the others on its way down.
-                task.done -> Modifier.background(colors.surfaceContainer, shape)
-                waiting -> Modifier.background(LocalSea.current.card, shape)
-                task.important -> Modifier.background(colors.primaryContainer, shape)
-                else -> Modifier.background(LocalSea.current.card, shape)
+                task.done -> Modifier.material(Part.CARD, shape, colors.surfaceContainer)
+                task.important && !waiting -> Modifier.material(Part.CARD, shape, colors.primaryContainer)
+                else -> Modifier.material(Part.CARD, shape)
             })
             .padding(start = 4.dp, end = if (waiting && wide) 8.dp else 12.dp, top = 6.dp, bottom = 6.dp),
     ) {

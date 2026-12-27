@@ -2,6 +2,9 @@ package tidewise.core
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -30,7 +33,7 @@ fun decodeState(text: String): Decoded = try {
         version < 1 -> Decoded.Damaged
         else -> json.decodeFromJsonElement(PlannerState.serializer(), root).let { state ->
             if (!state.isSound()) Decoded.Damaged
-            else Decoded.Ok((if (version < 4) state.withEarlierVoyage() else state).copy(version = STATE_VERSION), version)
+            else Decoded.Ok(state.broughtUpFrom(version, root), version)
         }
     }
 } catch (_: SerializationException) {
@@ -39,6 +42,16 @@ fun decodeState(text: String): Decoded = try {
     Decoded.Damaged
 } catch (_: NoSuchElementException) {
     Decoded.Damaged
+}
+
+/** Fills in what an older file could not say yet. */
+private fun PlannerState.broughtUpFrom(version: Int, root: JsonObject): PlannerState {
+    var state = copy(version = STATE_VERSION)
+    if (version < 4) state = state.withEarlierVoyage()
+    // Version 6 replaced the switch for glass with a design.
+    val glass = ((root["settings"] as? JsonObject)?.get("glass") as? JsonPrimitive)?.booleanOrNull
+    if (version < 6 && glass == false) state = state.copy(settings = state.settings.copy(design = Design.PAPER))
+    return state
 }
 
 private fun PlannerState.isSound(): Boolean =

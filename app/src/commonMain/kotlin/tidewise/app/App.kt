@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -35,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -42,9 +42,16 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.delay
+import tidewise.core.Design
 import tidewise.core.Task
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
@@ -76,6 +83,17 @@ private fun rememberLook(water: Water, dark: Boolean, energy: Float, still: Bool
     return if (part >= 1f) now else blend(lookFor(from.first, energy, from.second), now, part)
 }
 
+/** Tells the glass where the pointer is. */
+private fun Modifier.follow(light: Light, on: Boolean): Modifier = pointerInput(on) {
+    light.pointer = Offset.Unspecified
+    if (on) awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            light.pointer = if (event.type == PointerEventType.Exit) Offset.Unspecified else event.changes.first().position
+        }
+    }
+}
+
 /** The colours of the current tide and theme. */
 @Composable
 private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: Boolean) -> Unit) {
@@ -90,11 +108,17 @@ private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: B
     )
     // The night always has the calm colours of low tide.
     val tide = if (model.night == null) energy else 0f
-    val page = rememberLook(settings.water, dark, tide, model.still)
-    val looks = Looks(page, (if (dark) page else rememberLook(settings.water, true, tide, model.still)).onWater(), remember(settings.water, dark) { depths(settings.water, dark) }, surfaceOf(settings.water, dark), dark)
-    TideTheme(page, model.still) {
+    val plain = rememberLook(settings.water, dark, tide, model.still)
+    val page = remember(plain, settings.design) { plain.madeOf(settings.design, settings.water, dark) }
+    val looks = Looks(page, (if (dark) plain else rememberLook(settings.water, true, tide, model.still)).onWater(), remember(settings.water, dark) { depths(settings.water, dark) }, surfaceOf(settings.water, dark), dark)
+    val light = remember { Light() }
+    val density = LocalDensity.current
+    if (settings.design == Design.GLASS) LaunchedEffect(light.room, density) { light.beams = beams(light.room, density) }
+    TideTheme(page, model.still, settings.design, settings.corners) {
         val gifts = remember(model.state.sailed, model.state.wearing) { model.state.gifts() }
-        CompositionLocalProvider(LocalGifts provides gifts, LocalLooks provides looks) { content(energy, dark) }
+        CompositionLocalProvider(LocalGifts provides gifts, LocalLooks provides looks, LocalLight provides light) {
+            Box(Modifier.fillMaxSize().onSizeChanged { light.room = it.toSize() }.follow(light, settings.design == Design.GLASS && !model.still), propagateMinConstraints = true) { content(energy, dark) }
+        }
     }
 }
 
@@ -157,10 +181,10 @@ fun App(model: AppModel, computer: Computer) {
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     Text("Tidewise", style = MaterialTheme.typography.titleLarge, color = ink, softWrap = false)
                     val tabs = @Composable { back: Modifier -> Segments(Screen.entries.map { it to it.title }, screen, { screen = it }, back, role = Role.Tab) }
-                    if (screen == Screen.TODAY) OnWater { tabs(Modifier.background(LocalLooks.current.depths.first(), CircleShape)) } else tabs(Modifier)
+                    if (screen == Screen.TODAY) OnWater { tabs(Modifier.background(LocalLooks.current.depths.first(), MaterialTheme.shapes.control)) } else tabs(Modifier)
                 }
             }
-            Sea(energy, settings.glass) {
+            Sea(energy, shining = screen != Screen.TODAY) {
                 if (screen == Screen.TODAY) BoxWithConstraints {
                     val room = maxHeight
                     val side = maxOf(if (maxWidth < 640.dp) 16.dp else 32.dp, (maxWidth - WIDEST) / 2)
@@ -185,11 +209,11 @@ fun App(model: AppModel, computer: Computer) {
                 model.note?.let { note ->
                     LaunchedEffect(note) { delay(8000); if (model.note === note) model.note = null }
                     Snackbar(
-                        Modifier.align(Alignment.BottomCenter).padding(20.dp).widthIn(max = 560.dp),
+                        Modifier.align(Alignment.BottomCenter).padding(20.dp).widthIn(max = 560.dp), shape = MaterialTheme.shapes.medium,
                         action = {
                             val undo = note.before != null
                             Text(if (undo) "Undo" else "OK", color = MaterialTheme.colorScheme.inversePrimary, style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.clickable(null, touch(CircleShape, MaterialTheme.colorScheme.inversePrimary), role = Role.Button) {
+                                modifier = Modifier.clickable(null, touch(MaterialTheme.shapes.control, MaterialTheme.colorScheme.inversePrimary), role = Role.Button) {
                                     if (undo) model.undo() else model.note = null
                                 }.padding(horizontal = 16.dp, vertical = 10.dp))
                         },

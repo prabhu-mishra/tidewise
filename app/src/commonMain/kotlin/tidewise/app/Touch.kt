@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -33,17 +35,18 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import tidewise.core.Design
 import kotlin.math.hypot
 
 /** True when the user asked for less motion. */
 val LocalStill = staticCompositionLocalOf { false }
 
-/** The answer to a press: a small dip, and rings that spread from the pointer like on water. */
+/** The answer to a press: a small dip, and rings that spread from the pointer like on water. Clay is squeezed instead. */
 @Composable
 fun touch(shape: Shape, color: Color = MaterialTheme.colorScheme.primary): IndicationNodeFactory =
-    Touch(shape, color, MaterialTheme.colorScheme.onSurface, LocalStill.current)
+    Touch(shape, color, MaterialTheme.colorScheme.onSurface, LocalStill.current, LocalDesign.current == Design.CLAY)
 
-private data class Touch(val shape: Shape, val color: Color, val focus: Color, val still: Boolean) : IndicationNodeFactory {
+private data class Touch(val shape: Shape, val color: Color, val focus: Color, val still: Boolean, val soft: Boolean) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = TouchNode(interactionSource, this)
 }
 
@@ -68,7 +71,7 @@ private class TouchNode(private val source: InteractionSource, private val look:
                         down = true
                         pointed = change.pressPosition.isSpecified && change.pressPosition != middle()
                         pressing = launch { if (look.still) dip.snapTo(1f) else dip.animateTo(1f, tween(80)) }
-                        if (!look.still) launch {
+                        if (!look.still && !look.soft) launch {
                             val ring = Ring(change.pressPosition)
                             rings += ring
                             ring.spread.animateTo(1f, tween(620, easing = LinearOutSlowInEasing))
@@ -80,7 +83,7 @@ private class TouchNode(private val source: InteractionSource, private val look:
                         down = false
                         launch {
                             started?.join()
-                            if (look.still) dip.snapTo(0f) else dip.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 520f))
+                            if (look.still) dip.snapTo(0f) else dip.animateTo(0f, if (look.soft) spring(dampingRatio = 0.3f, stiffness = 380f) else spring(dampingRatio = 0.42f, stiffness = 520f))
                         }
                     }
                     is HoverInteraction.Enter -> hovered = true
@@ -97,11 +100,14 @@ private class TouchNode(private val source: InteractionSource, private val look:
 
     override fun ContentDrawScope.draw() {
         val shrink = if (look.still) 0f else (6.dp.toPx() / maxOf(size.width, 1f)).coerceAtMost(0.07f) * dip.value
-        scale(1f - shrink) {
+        // Clay is pressed flat: it loses height and gets a little wider.
+        val flat = if (look.still || !look.soft) 0f else (7.dp.toPx() / maxOf(size.height, 1f)).coerceAtMost(0.14f) * dip.value
+        scale(if (flat == 0f) 1f - shrink else 1f + shrink * 0.4f, 1f - maxOf(flat, shrink)) {
             this@draw.drawContent()
             val outline = Path().apply { addOutline(look.shape.createOutline(size, layoutDirection, this@draw)) }
             val tint = (if (hovered) 0.06f else 0f) + (if (look.still) 0.12f * dip.value else 0f)
             if (tint > 0f) drawPath(outline, look.color, alpha = tint)
+            if (flat > 0f) drawPath(outline, Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.22f * dip.value), Color.Transparent), endY = size.height * 0.7f))
             if (rings.isNotEmpty()) clipPath(outline) {
                 for (ring in rings) {
                     val from = if (ring.from.isSpecified) ring.from else center

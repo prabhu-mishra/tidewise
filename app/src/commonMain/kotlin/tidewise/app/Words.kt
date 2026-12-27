@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import tidewise.core.CareSummary
+import tidewise.core.Design
 import tidewise.core.Effort
 import tidewise.core.Gift
 import tidewise.core.Island
@@ -92,6 +93,8 @@ fun CareSummary.sentences(): List<String> = buildList {
     energyByMood[Mood.EVEN]?.let { add("On even days your tide is around $it%.") }
     energyByMood[Mood.DOWN]?.let { add("On down days your tide is around $it%.") }
 }
+
+fun Design.label(): String = when (this) { Design.GLASS -> "Full glass"; Design.CLAY -> "Clay"; Design.PAPER -> "Paper" }
 
 fun Water.label(): String = when (this) {
     Water.LAGOON -> "Lagoon"
