@@ -1,8 +1,6 @@
 package tidewise.app
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +14,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -41,16 +42,16 @@ fun Field(
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.bodySmall
     val shape = if (tall == null) MaterialTheme.shapes.control else MaterialTheme.shapes.medium
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
+    // Not from the interactions: those miss a box that has the focus from the start.
+    var focused by remember { mutableStateOf(false) }
     val mark = if (wrong) colors.error else colors.primary
     if (name != null) Text(name, Modifier.padding(start = 4.dp).clearAndSetSemantics { }, style = small, color = colors.onSurfaceVariant)
     BasicTextField(
-        text, onChange, singleLine = tall == null, interactionSource = interactions, cursorBrush = SolidColor(LocalSea.current.link),
+        text, onChange, singleLine = tall == null, cursorBrush = SolidColor(LocalSea.current.link),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
         keyboardOptions = if (onDone == null) KeyboardOptions.Default else KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        modifier = inner.fillMaxWidth().semantics { if (name != null) contentDescription = name; if (wrong) error(help.orEmpty()) },
+        modifier = inner.onFocusChanged { focused = it.isFocused }.fillMaxWidth().semantics { if (name != null) contentDescription = name; if (wrong) error(help.orEmpty()) },
         decorationBox = { typing ->
             Box(
                 Modifier.fillMaxWidth().height(tall ?: FIELD).material(Part.FIELD, shape)

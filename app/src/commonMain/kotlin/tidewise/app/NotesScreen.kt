@@ -2,8 +2,6 @@ package tidewise.app
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -118,8 +117,8 @@ private fun Page(model: AppModel, memo: Memo, now: () -> LocalDateTime, onBack: 
     if (value.text != memo.text) value = TextFieldValue(memo.text, TextRange(memo.text.length))
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
+    // Not from the interactions: those miss a box that has the focus from the start.
+    var focused by remember { mutableStateOf(false) }
     val line = lineAt(value.text, value.selection.start)
     Column(modifier.graphicsLayer(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,9 +129,9 @@ private fun Page(model: AppModel, memo: Memo, now: () -> LocalDateTime, onBack: 
         }
         val shape = MaterialTheme.shapes.medium
         BasicTextField(
-            value, { new -> value = new; model.writeMemo(memo.id, new.text, now()) }, interactionSource = interactions, cursorBrush = SolidColor(LocalSea.current.link),
+            value, { new -> value = new; model.writeMemo(memo.id, new.text, now()) }, cursorBrush = SolidColor(LocalSea.current.link),
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Note" },
+            modifier = Modifier.onFocusChanged { focused = it.isFocused }.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Note" },
             decorationBox = { typing ->
                 Box(
                     Modifier.fillMaxWidth().onGloballyPositioned { onPlace(it.positionInRoot().y.roundToInt()) }.heightIn(min = high).material(Part.FIELD, shape)
