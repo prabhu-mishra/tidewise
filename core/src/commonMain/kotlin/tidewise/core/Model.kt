@@ -1,0 +1,61 @@
+package tidewise.core
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
+
+const val STATE_VERSION = 1
+val MINUTES_RANGE = 5..600
+
+@Serializable
+enum class Effort { LIGHT, MEDIUM, HEAVY }
+
+fun effortFor(minutes: Int): Effort = when {
+    minutes <= 15 -> Effort.LIGHT
+    minutes <= 45 -> Effort.MEDIUM
+    else -> Effort.HEAVY
+}
+
+@Serializable
+data class Task(
+    val id: String,
+    val title: String,
+    val date: LocalDate,
+    val time: LocalTime? = null,
+    val minutes: Int = 30,
+    val effort: Effort = effortFor(minutes),
+    val important: Boolean = false,
+    /** Never moved by a suggestion. On by default for anything with a time. */
+    val fixed: Boolean = time != null,
+    val done: Boolean = false,
+    val doneOn: LocalDate? = null,
+    /** The day the user chose "Keep today". */
+    val pinnedOn: LocalDate? = null,
+    val repeat: Repeat? = null,
+    /** The date the repeat rule gave this occurrence, even if it was moved since. */
+    val scheduled: LocalDate = date,
+    /** The occurrence created when this one was finished. */
+    val nextId: String? = null,
+)
+
+@Serializable
+enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+@Serializable
+data class Settings(
+    val theme: ThemeChoice = ThemeChoice.SYSTEM,
+    val mediumBudget: Int = 180,
+    val lowBudget: Int = 45,
+    val reducedMotion: Boolean = false,
+)
+
+@Serializable
+data class PlannerState(
+    val version: Int = STATE_VERSION,
+    val tasks: List<Task> = emptyList(),
+    val energy: Map<LocalDate, Int> = emptyMap(),
+    val lastDay: LocalDate,
+    val settings: Settings = Settings(),
+) {
+    fun energyOn(date: LocalDate): Int = energy[date] ?: 100
+}
