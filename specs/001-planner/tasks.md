@@ -82,4 +82,9 @@
 - [x] Medicine with several times a day
 - [x] Birthdays in the calendar
 
+## Looking back and search (specs 017 and 018)
+
+- [x] A week in words, with a line of your own
+- [x] One search for everything
+
 Later: `.deb`, `.rpm` and AUR packages, then other systems.

@@ -22,6 +22,8 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Has a Home screen for the shopping list, bills and spending in rupees. It only writes things down and never moves money. Turn it on in Settings
 - Reminds you of medicine at the times you choose, on low days too. It gives no medical advice. Turn it on in Settings
 - Keeps notes, and turns a line such as `dentist tue 9am` into a task
+- Finds anything you wrote with Ctrl+F: tasks, notes, bills, birthdays and more
+- Looks back at a week in words. It says what happened, never what did not, and has room for a line of your own
 - Has its own icons that fill with water, four choices of letters and four sizes of text
 - Comes in three designs, full glass, clay and paper, with corners as round as you like them
 - Notices water, sleep, mood and movement without targets or streaks. Dip a shell to drink, or pull the kelp over the otter to say how you slept
@@ -37,6 +39,8 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 <img src="docs/myday.png" width="820" alt="My day, with the time that is left, habits as small pools, self-care, fitness and trackers">
 
 <img src="docs/home.png" width="820" alt="Home, with a shopping list, bills and what was spent this month">
+
+<img src="docs/lookback.png" width="820" alt="A week in Logbook, with what was done on each day and a line to remember it by">
 
 <img src="docs/designs.png" width="820" alt="The same month made of glass, of clay and of paper">
 
