@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +50,7 @@ fun NightScreen(model: AppModel, since: LocalDateTime) {
             water(Swell(size.height * 0.68f + 15.dp.toPx(), 5.dp.toPx(), turn + 1f, 1.2f, size.width), sea)
         }
         Column(
-            Modifier.align(Alignment.TopCenter).padding(horizontal = 24.dp, vertical = 56.dp).widthIn(max = 520.dp),
+            Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(horizontal = 24.dp, vertical = 56.dp).widthIn(max = 520.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Good night", style = MaterialTheme.typography.headlineMedium)

@@ -12,6 +12,7 @@ import tidewise.core.DayReminder
 import tidewise.core.Focus
 import tidewise.core.Gift
 import tidewise.core.Habit
+import tidewise.core.Meanwhile
 import tidewise.core.Medicine
 import tidewise.core.Mood
 import tidewise.core.ONE_MINUTE
@@ -64,7 +65,7 @@ import tidewise.core.writeMemo
 /** A short note at the bottom of the window. [before] is set when it can be undone. */
 data class Note(val text: String, val before: PlannerState? = null)
 
-class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) {
+class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null, before: Meanwhile = Meanwhile()) {
     var today by mutableStateOf(today)
         private set
     private var current by mutableStateOf(initial.startDay(today))
@@ -167,8 +168,8 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
     var breaths = ONE_MINUTE
 
     /** True while the focus screen is open, before and during the work. */
-    var focusOpen by mutableStateOf(false)
-    var focus by mutableStateOf<Focus?>(null)
+    var focusOpen by mutableStateOf(before.focus != null)
+    var focus by mutableStateOf(before.focus)
         private set
 
     fun startFocus(task: Task?, minutes: Int, now: Long) { focus = Focus.start(task, minutes, now) }
@@ -286,7 +287,11 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
         else quietUntil = LocalDateTime(if (now.hour == 23) now.date.plusDays(1) else now.date, LocalTime((now.hour + 1) % 24, 0))
     }
 
-    private var reminders = Reminders()
+    var reminders by mutableStateOf(before.reminders)
+        private set
+
+    /** For a device that may end the app at any moment. */
+    val meanwhile: Meanwhile get() = Meanwhile(reminders, focus)
 
     /** The tasks to remind about now. Each is given out once. */
     fun takeReminders(now: LocalDateTime): List<Task> =

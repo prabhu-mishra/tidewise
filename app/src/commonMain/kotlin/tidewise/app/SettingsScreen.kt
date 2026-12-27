@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,9 +67,24 @@ interface Computer {
     fun play(ambience: Ambience) = Unit
     fun drop() = Unit
 
-    /** Null when starting at login is not possible here. */
+    /** True on phones and tablets. */
+    val touch: Boolean get() = false
+
+    /** Asks for what is missing when [canRemind] is false,. */
+    fun allowReminders() = Unit
+
+    /** The words of the device lie over the app, so they need the same [top] and [bottom] ink. */
+    @Composable
+    fun Bars(top: Color, bottom: Color) = Unit
+
+    /** Does [go] instead of leaving, when the device has a way to go back. */
+    @Composable
+    fun Back(on: Boolean, go: () -> Unit) = Unit
+
     /** False while the window is closed or put away. */
     fun isSeen(): Boolean = true
+
+    /** Null when starting at login is not possible here. */
     val startsAtLogin: Boolean? get() = null
     fun startAtLogin(on: Boolean) = Unit
 }
@@ -83,7 +99,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             Panel("Look", Icon.DROP) {
                 BoxWithConstraints {
                     // Five in a row, or three when there is less room.
-                    val width = if (maxWidth < 640.dp) minOf(112.dp, (maxWidth - 20.dp) / 3 - 8.dp) else 112.dp
+                    val width = if (maxWidth < 640.dp) minOf(112.dp, (maxWidth - 20.dp) / 3 - 9.dp) else 112.dp
                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = if (maxWidth < 640.dp) 3 else 5) {
                         Water.entries.forEach { water -> Swatch(water, settings.water == water, dark, width) { model.settings { it.copy(water = water) } } }
                     }
@@ -106,7 +122,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                     settings.corners, { choice -> model.settings { it.copy(corners = choice) } },
                 )
                 Option("Sky follows the clock", "Sunrise, day, sunset and stars on Today. Off keeps it at midday.", settings.skyFollowsClock) { on -> model.settings { it.copy(skyFollowsClock = on) } }
-                Option("Reduce motion", if (model.desktopStill) "On, because your desktop asks for it." else "Stops the water, the rings and the gliding cards.", model.still, enabled = !model.desktopStill) { on -> model.settings { it.copy(reducedMotion = on) } }
+                Option("Reduce motion", if (model.desktopStill) if (computer.touch) "On, because your device asks for it." else "On, because your desktop asks for it." else "Stops the water, the rings and the gliding cards.", model.still, enabled = !model.desktopStill) { on -> model.settings { it.copy(reducedMotion = on) } }
             }
             Panel("Letters", Icon.LETTERS) {
                 FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,7 +141,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             }
             Panel("Reminders", Icon.BELL) {
                 if (computer.canRemind) {
-                    Option("Remind me before timed tasks", "Closing the window keeps Tidewise in the tray, so it can still remind you.", settings.reminders) { on ->
+                    Option("Remind me before timed tasks", if (computer.touch) "Also while Tidewise is closed." else "Closing the window keeps Tidewise in the tray, so it can still remind you.", settings.reminders) { on ->
                         model.settings { it.copy(reminders = on) }
                     }
                     if (settings.reminders) Segments(
@@ -133,18 +149,21 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                         settings.remindBefore, { choice -> model.settings { it.copy(remindBefore = choice) } },
                     )
                     if (settings.reminders && model.state.showsMedicine) Option("Hide the names of medicines", "Reminders then say \"Time for your medicine\".", settings.hideMedicine) { on -> model.settings { it.copy(hideMedicine = on) } }
+                } else if (computer.touch) {
+                    Text("Reminders come as notifications, and Android has not allowed those yet.", style = MaterialTheme.typography.bodyMedium)
+                    Action("Allow notifications", computer::allowReminders)
                 } else Text("This desktop does not accept notifications, so Tidewise cannot remind you.", style = MaterialTheme.typography.bodyMedium)
                 computer.startsAtLogin?.let { on ->
                     Option("Start at login", "Tidewise waits in the tray.", on, onChange = computer::startAtLogin)
                 }
             }
             Panel("Your data", Icon.BOX) {
-                Text("Everything stays on this computer, in ${computer.place}.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (computer.touch) "Everything stays on this device. Removing the app removes your planner too, so save a backup now and then." else "Everything stays on this computer, in ${computer.place}.", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Action("Save a backup", computer::export)
                     Action("Open a backup", computer::import)
                 }
-                Text("Ctrl+N adds a task. Ctrl+F searches everything. Ctrl+1 to Ctrl+8 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!computer.touch) Text("Ctrl+N adds a task. Ctrl+F searches everything. Ctrl+1 to Ctrl+8 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         val right = @Composable {

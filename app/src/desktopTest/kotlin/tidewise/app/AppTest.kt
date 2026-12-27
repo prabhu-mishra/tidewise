@@ -18,9 +18,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.dragAndDrop
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.Corners
@@ -61,9 +61,9 @@ class AppTest : AppTesting() {
     @Test
     fun draggingTheWaterChangesEnergy() = start("clean 1h") { model ->
         val pool = onNodeWithContentDescription("Tide, your energy today")
-        pool.performTouchInput { swipe(center, bottomCenter.copy(y = height - 2f)) }
+        pool.performMouseInput { dragAndDrop(center, bottomCenter.copy(y = height - 2f)) }
         assertEquals(0, model.state.energyOn(today))
-        pool.performTouchInput { swipe(center, topCenter.copy(y = 2f)) }
+        pool.performMouseInput { dragAndDrop(center, topCenter.copy(y = 2f)) }
         assertEquals(100, model.state.energyOn(today))
         pool.performSemanticsAction(SemanticsActions.SetProgress) { it(42f) }
         assertEquals(42, model.state.energyOn(today))

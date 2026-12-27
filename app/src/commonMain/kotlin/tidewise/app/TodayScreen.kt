@@ -92,7 +92,7 @@ private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: L
 /** The sea from the side: the sky and the boat on top, and each day a deeper layer of water. [top] lies on the sky. */
 @Composable
 fun TodayScreen(
-    model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, height: Dp, side: Dp,
+    model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, height: Dp, side: Dp, above: Dp, below: Dp, tabsHere: Boolean,
     onEmpty: () -> Unit, onOpen: (Task) -> Unit, onMyDay: () -> Unit, top: @Composable (Color) -> Unit,
 ) {
     val state = model.state
@@ -103,16 +103,16 @@ fun TodayScreen(
     val times = remember(state.tasks, today) { state.timesThisWeek(today) }
     val looks = LocalLooks.current
     // In a narrow window the tabs take a second row, so the boat stays further down.
-    val roomy = side >= 32.dp
+    val roomy = side >= 32.dp || !tabsHere
     val breath = rememberBreath(model)
     val phase = remember { mutableFloatStateOf(0f) }
     val sky = rememberSky(state.settings.skyFollowsClock, now)
 
     CompositionLocalProvider(LocalDrift provides phase) { Column(Modifier.fillMaxWidth().heightIn(min = height).background(looks.depths.last())) {
         Box {
-            TideControl(shownEnergy, energy, model.finished, model.added, model.gesture, sky, looks.depths.first(), looks.surface, looks.water.scheme.primary, if (roomy) 150.dp else 206.dp, breath, phase, { model.act(Pose.WAVE) }, model::setEnergy,
-                Modifier.fillMaxWidth().height(if (roomy) 300.dp else 360.dp).clipToBounds())
-            Box(Modifier.padding(horizontal = side, vertical = 20.dp)) { top(sky.ink) }
+            TideControl(shownEnergy, energy, model.finished, model.added, model.gesture, sky, looks.depths.first(), looks.surface, looks.water.scheme.primary, above + if (roomy) 150.dp else 206.dp, breath, phase, { model.act(Pose.WAVE) }, model::setEnergy,
+                Modifier.fillMaxWidth().height(above + if (roomy) 300.dp else 360.dp).clipToBounds())
+            Box(Modifier.padding(top = above).padding(horizontal = side, vertical = if (tabsHere) 20.dp else 8.dp)) { top(sky.ink) }
         }
         OnWater {
             Box { DeepWater(0, Modifier.matchParentSize(), first = true); Column(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -150,6 +150,7 @@ fun TodayScreen(
         )
         Spacer(Modifier.weight(1f))
         Seabed(Modifier.fillMaxWidth().height(110.dp))
+        Spacer(Modifier.fillMaxWidth().height(below).background(lerp(looks.depths.last(), SAND, 0.30f)))
     } }
 }
 
@@ -263,13 +264,15 @@ private fun Sinking(layer: Int, content: @Composable () -> Unit) {
     ) { content() }
 }
 
+private val SAND = Color(0xFFE3C48F)
+
 /** The ground of the sea, below the last day. */
 @Composable
 private fun Seabed(modifier: Modifier) {
     val looks = LocalLooks.current
     Canvas(modifier) {
         val deep = looks.depths.last()
-        val sand = lerp(deep, Color(0xFFE3C48F), 0.30f)
+        val sand = lerp(deep, SAND, 0.30f)
         val ground = Swell(size.height - 34.dp.toPx(), 9.dp.toPx(), 0.8f, 0.9f, size.width)
         val kelp = lerp(deep, Color(0xFF6FA35A), 0.45f)
         for ((n, x) in listOf(0.06f, 0.085f, 0.11f, 0.71f, 0.735f, 0.93f).withIndex()) {

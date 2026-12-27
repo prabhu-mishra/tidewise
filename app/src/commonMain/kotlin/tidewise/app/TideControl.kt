@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -175,8 +177,17 @@ fun TideControl(
                     val water = size.height * (BOTTOM - (BOTTOM - top) * level / 100f)
                     return abs(at.x - size.width * BOAT) < 66.dp.toPx() && at.y in water - 100.dp.toPx()..water + 10.dp.toPx()
                 }
+                fun onBuoy(at: Offset): Boolean {
+                    val water = size.height * (BOTTOM - (BOTTOM - top) * level / 100f)
+                    return abs(at.x - size.width * BUOY - 28.dp.toPx()) < 46.dp.toPx() && at.y in water - 72.dp.toPx()..water + 34.dp.toPx()
+                }
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    // A finger that swipes over the sea scrolls the page, so it moves the tide only by its buoy.
+                    if (down.type == PointerType.Touch && !onBuoy(down.position)) {
+                        if (onCrew(down.position) && waitForUpOrCancellation() != null) poke()
+                        return@awaitEachGesture
+                    }
                     focus.requestFocus()
                     if (onCrew(down.position)) {
                         // A click greets the otter. Dragging from there still moves the tide.
@@ -186,7 +197,7 @@ fun TideControl(
                         drag(dragged.id) { it.consume(); send(it.position.y) }
                         return@awaitEachGesture
                     }
-                    send(down.position.y)
+                    if (down.type != PointerType.Touch) send(down.position.y)
                     drag(down.id) { it.consume(); send(it.position.y) }
                 }
             },

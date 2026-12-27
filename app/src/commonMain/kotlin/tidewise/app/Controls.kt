@@ -56,7 +56,7 @@ fun Action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, ena
                 weight == Weight.PLAIN -> Modifier.material(Part.CONTROL, shape)
                 else -> Modifier
             })
-            .defaultMinSize(minHeight = if (small) 30.dp else 38.dp).padding(horizontal = if (small) 9.dp else if (weight == Weight.QUIET) 12.dp else 18.dp, vertical = if (small) 5.dp else 8.dp),
+            .defaultMinSize(minHeight = finger(if (small) 30.dp else 38.dp)).padding(horizontal = if (small) 9.dp else if (weight == Weight.QUIET) 12.dp else 18.dp, vertical = if (small) 5.dp else 8.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = ink, maxLines = lines, softWrap = lines > 1, style = MaterialTheme.typography.labelLarge) }
 }
@@ -71,7 +71,7 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
         Modifier.padding(vertical = 3.dp)
             .selectable(on, null, touch(MaterialTheme.shapes.control, if (on) colors.onPrimary else colors.primary), role = Role.Checkbox, onClick = onClick)
             .material(if (on) Part.STRONG else Part.CONTROL, color = back)
-            .defaultMinSize(minHeight = 34.dp).padding(horizontal = 14.dp, vertical = 7.dp),
+            .defaultMinSize(minHeight = finger(34.dp)).padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
 }
@@ -108,7 +108,7 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
             Box(
                 Modifier.onPlaced { spots[value] = Rect(it.positionInParent(), it.size.toSize()) }
                     .selectable(value == selected, null, touch(shape, if (value == selected) colors.onPrimary else colors.primary), role = role) { onSelect(value) }
-                    .defaultMinSize(minHeight = if (small) 26.dp else 32.dp).padding(horizontal = side, vertical = if (small) 3.dp else 6.dp),
+                    .defaultMinSize(minHeight = finger(if (small) 26.dp else 32.dp)).padding(horizontal = side, vertical = if (small) 3.dp else 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(ICON_GAP), verticalAlignment = Alignment.CenterVertically) {

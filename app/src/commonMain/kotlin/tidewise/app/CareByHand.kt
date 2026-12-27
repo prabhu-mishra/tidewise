@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,6 +53,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -176,8 +179,14 @@ fun Blanket(sleep: Sleep?, turn: FloatState, onSleep: (Sleep?) -> Unit) {
             fun place(x: Float) = (x.toDp().value - MIDDLE) / UNIT
             awaitEachGesture {
                 val down = awaitFirstDown()
-                down.consume()
-                pulled = place(down.position.x).coerceIn(-28f, 56f)
+                var from = down.position.x
+                if (down.type == PointerType.Touch) {
+                    // Up or down belongs to the page. Sideways pulls, and a tap puts the kelp there.
+                    val pull = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    if (pull == null && currentEvent.changes.none { it.id == down.id && it.changedToUp() }) return@awaitEachGesture
+                    if (pull != null) from = pull.position.x
+                } else down.consume()
+                pulled = place(from).coerceIn(-28f, 56f)
                 held = true
                 drag(down.id) { it.consume(); pulled = place(it.position.x).coerceIn(-28f, 56f) }
                 go(PLACES.indices.minBy { abs(PLACES[it].second - pulled) })
