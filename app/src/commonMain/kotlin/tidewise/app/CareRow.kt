@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -22,7 +23,7 @@ import tidewise.core.careOn
 
 /** Small things worth noticing today. Nothing here has a target. */
 @Composable
-fun CareRow(model: AppModel, now: () -> LocalDateTime) = Column(Modifier.fillMaxWidth()) {
+fun CareRow(model: AppModel, turn: FloatState, now: () -> LocalDateTime) = Column(Modifier.fillMaxWidth()) {
     val shown = model.state.settings.care
     val day = model.state.careOn(model.today)
     FlowRow(
@@ -33,7 +34,7 @@ fun CareRow(model: AppModel, now: () -> LocalDateTime) = Column(Modifier.fillMax
             Shell(day.cups) { model.drink(1) }
             if (day.cups > 0) Action("−", { model.drink(-1) }, Modifier.padding(start = 4.dp).semantics { contentDescription = "One cup less" }, weight = Weight.QUIET, small = true)
         }
-        if (Care.SLEEP in shown) Blanket(day.sleep, model::slept)
+        if (Care.SLEEP in shown) Blanket(day.sleep, turn, model::slept)
         if (Care.MOOD in shown) Part("Mood") {
             Segments(listOf(Mood.DOWN to "Down", Mood.EVEN to "Even", Mood.BRIGHT to "Bright"), day.mood, { it?.let(model::mood) }, small = true)
         }

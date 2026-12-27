@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,11 +73,11 @@ private const val BUOY = 0.09f
 
 /**
  * The sky and the surface of the sea. Drag anywhere in it to raise or lower the tide.
- * [highest] is where the water is at 100 percent. [breath] lifts the sea and the otter. [shown] is the level being drawn, which may still be gliding to its new value.
+ * [highest] is where the water is at 100 percent. [breath] lifts the sea and the otter. [clock] is moved on by the water, so others can move with it. [shown] is the level being drawn, which may still be gliding to its new value.
  */
 @Composable
 fun TideControl(
-    shown: Float, energy: Int, finished: Int, added: Int, gesture: Gesture, sky: SkyLook, sea: Color, surface: Color, buoy: Color, highest: Dp, breath: Lungs?,
+    shown: Float, energy: Int, finished: Int, added: Int, gesture: Gesture, sky: SkyLook, sea: Color, surface: Color, buoy: Color, highest: Dp, breath: Lungs?, clock: MutableFloatState,
     onPoke: () -> Unit, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
 ) {
     val moving = !LocalStill.current
@@ -88,7 +89,7 @@ fun TideControl(
     val poke by rememberUpdatedState(onPoke)
     val current by rememberUpdatedState(energy)
 
-    var phase by remember { mutableFloatStateOf(0f) }
+    var phase by clock
     var slosh by remember { mutableFloatStateOf(0f) }
     // Counts from the model tell what just happened.
     val hop = remember { Animatable(1f) }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -133,9 +134,9 @@ private val PLACES = listOf<Pair<Sleep?, Float>>(null to 51f, Sleep.BAD to 33f, 
 private const val UNIT = 0.86f
 private const val MIDDLE = 62f
 
-/** Pull the kelp over the otter. The further up it goes, the better the night was. */
+/** Pull the kelp over the otter. It breathes with [turn]. The further up it goes, the better the night was. */
 @Composable
-fun Blanket(sleep: Sleep?, onSleep: (Sleep?) -> Unit) {
+fun Blanket(sleep: Sleep?, turn: FloatState, onSleep: (Sleep?) -> Unit) {
     val still = LocalStill.current
     val step = PLACES.indexOfFirst { it.first == sleep }
     val now by rememberUpdatedState(step)
@@ -149,7 +150,6 @@ fun Blanket(sleep: Sleep?, onSleep: (Sleep?) -> Unit) {
         if (still) edge.snapTo(PLACES[step].second) else edge.animateTo(PLACES[step].second, spring(dampingRatio = 0.7f, stiffness = 320f))
     }
     LaunchedEffect(pulled) { if (held) edge.snapTo(pulled) }
-    val turn by rememberTurn(speed = 0.5f, restMillis = 90)
     val interactions = remember { MutableInteractionSource() }
     val words = when (sleep) { null -> "Slept? Pull the kelp up"; Sleep.BAD -> "Slept badly"; Sleep.OKAY -> "Slept okay"; Sleep.GOOD -> "Slept well" }
     fun go(to: Int) { if (to in PLACES.indices && to != now) say(PLACES[to].first) }
@@ -187,8 +187,8 @@ fun Blanket(sleep: Sleep?, onSleep: (Sleep?) -> Unit) {
                 held = false
             }
         }) {
-            translate(MIDDLE.dp.toPx(), 28.dp.toPx()) { sleepingOtter(UNIT.dp.toPx(), turn, edge.value) }
-            water(Swell(36.dp.toPx(), 1.6.dp.toPx(), turn, 1f, size.width), Brush.horizontalGradient(0f to WATER.copy(alpha = 0.6f), 0.85f to WATER.copy(alpha = 0.45f), 1f to Color.Transparent), Color.Transparent)
+            translate(MIDDLE.dp.toPx(), 28.dp.toPx()) { sleepingOtter(UNIT.dp.toPx(), turn.floatValue, edge.value) }
+            water(Swell(36.dp.toPx(), 1.6.dp.toPx(), turn.floatValue, 1f, size.width), Brush.horizontalGradient(0f to WATER.copy(alpha = 0.6f), 0.85f to WATER.copy(alpha = 0.45f), 1f to Color.Transparent), Color.Transparent)
         }
         Text(words, Modifier.widthIn(min = 76.dp), style = MaterialTheme.typography.labelLarge)
     }

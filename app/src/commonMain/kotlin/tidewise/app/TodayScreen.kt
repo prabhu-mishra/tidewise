@@ -1,7 +1,6 @@
 package tidewise.app
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -25,7 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
@@ -92,11 +94,12 @@ fun TodayScreen(
     // In a narrow window the tabs take a second row, so the boat stays further down.
     val roomy = side >= 32.dp
     val breath = rememberBreath(model)
+    val phase = remember { mutableFloatStateOf(0f) }
     val sky = rememberSky(state.settings.skyFollowsClock, now)
 
     Column(Modifier.fillMaxWidth().heightIn(min = height).background(looks.depths.last())) {
         Box {
-            TideControl(shownEnergy, energy, model.finished, model.added, model.gesture, sky, looks.depths.first(), looks.surface, looks.water.scheme.primary, if (roomy) 150.dp else 206.dp, breath, { model.act(Pose.WAVE) }, model::setEnergy,
+            TideControl(shownEnergy, energy, model.finished, model.added, model.gesture, sky, looks.depths.first(), looks.surface, looks.water.scheme.primary, if (roomy) 150.dp else 206.dp, breath, phase, { model.act(Pose.WAVE) }, model::setEnergy,
                 Modifier.fillMaxWidth().height(if (roomy) 300.dp else 360.dp).clipToBounds())
             Box(Modifier.padding(horizontal = side, vertical = 20.dp)) { top(sky.ink) }
         }
@@ -108,7 +111,7 @@ fun TodayScreen(
                         model.setEnergy(when (level) { Level.LOW -> 20; Level.MEDIUM -> 55; Level.HIGH -> 90 })
                     })
                 }
-                CareRow(model, now)
+                CareRow(model, phase, now)
                 Washed(model)
                 QuickAdd(model, quickAdd, onEmpty)
                 val missed = state.missed(today)
@@ -137,27 +140,35 @@ fun TodayScreen(
 }
 
 /** [air] goes from 0 to 1 and back. */
-class Lungs(private val lungs: Animatable<Float, *>, val inwards: Boolean) { val air: Float get() = lungs.value }
+class Lungs(private val lungs: FloatState, val inwards: Boolean) { val air: Float get() = lungs.floatValue }
 
 /** Null when nobody is breathing along. It ends by itself, and when the screen is left. */
 @Composable
 private fun rememberBreath(model: AppModel): Lungs? {
     val still = LocalStill.current
-    val lungs = remember { Animatable(0f) }
+    val lungs = remember { mutableFloatStateOf(0f) }
     var inwards by remember { mutableStateOf(true) }
+    /** So slow that the pace of calm water is enough. */
+    suspend fun fill(to: Float, millis: Int) {
+        val from = lungs.floatValue
+        val steps = (millis / CALM).toInt().coerceAtLeast(1)
+        for (step in 1..steps) {
+            delay(millis.toLong() / steps)
+            lungs.floatValue = from + (to - from) * (1f - cos(PI.toFloat() * step / steps)) / 2
+        }
+    }
     LaunchedEffect(model.breathing) {
         if (model.breathing) {
             for (breath in model.breaths) {
                 inwards = breath.inwards
-                if (still) delay(breath.millis.toLong())
-                else lungs.animateTo(if (inwards) 1f else 0f, tween(breath.millis, easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)))
+                if (still) delay(breath.millis.toLong()) else fill(if (inwards) 1f else 0f, breath.millis)
             }
             model.breathing = false
-        } else if (still) lungs.snapTo(0f) else lungs.animateTo(0f, tween(900))
+        } else if (still) lungs.floatValue = 0f else if (lungs.floatValue > 0f) fill(0f, 900)
     }
     DisposableEffect(Unit) { onDispose { model.breathing = false } }
     // Only looks at whether there is air, so a breath does not compose the screen again for each picture.
-    val empty by remember { derivedStateOf { lungs.value == 0f } }
+    val empty by remember { derivedStateOf { lungs.floatValue == 0f } }
     return if (model.breathing || !empty) Lungs(lungs, inwards) else null
 }
 
