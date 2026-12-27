@@ -46,11 +46,12 @@ class Gallery {
     private val today = LocalDate(2026, 12, 27)
     private val folder = System.getenv("TIDEWISE_PICTURES")?.let(Path::of)
     private var clockMillis = 0L
+    private var time = LocalDateTime(2026, 12, 27, 11, 0)
     private val computer = object : Computer {
         override val place = "/home/you/.local/share/tidewise"
         override fun export() = Unit
         override fun import() = Unit
-        override fun time() = LocalDateTime(2026, 12, 27, 22, 30)
+        override fun time() = time
         override fun millis() = clockMillis
         override val startsAtLogin = false
     }
@@ -96,14 +97,45 @@ class Gallery {
         sendPointerEvent(PointerEventType.Release, Offset(x, y))
     }
 
+    /** Today at every time of day, wide and narrow, busy and empty. */
     @Test
-    fun pictures() {
+    fun today() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            for (dark in listOf(true, false)) {
+                val look = Settings(theme = if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT)
+                val end = if (dark) "dark" else "light"
+                for ((n, hour) in listOf(6, 11, 18, 23).withIndex()) {
+                    time = LocalDateTime(2026, 12, 27, hour, 15)
+                    draw("today-$hour-$end", model(listOf(85, 55, 20, 55)[n], look), 1240, if (n == 1) 1300 else 860)
+                }
+                time = LocalDateTime(2026, 12, 27, 11, 0)
+                draw("today-empty-$end", AppModel(PlannerState(lastDay = today, settings = look), today), 1240, 1000)
+                draw("today-narrow-$end", model(20, look), 460, 1500)
+            }
+            draw("today-wide", model(55, Settings(theme = ThemeChoice.LIGHT)), 1900, 1000)
+            draw("sinking", model(100, Settings(theme = ThemeChoice.LIGHT)), 1240, 1100) { scene, save ->
+                scene.click(985f, 325f)
+                for (at in 1..5) { clock(130); save("sinking-$at") }
+            }
+        }
+    }
+
+    @Test
+    fun themes() {
         assumeTrue(folder != null)
         onWindowThread {
             for (water in Water.entries) for (dark in listOf(true, false)) {
                 val look = Settings(theme = if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT, water = water)
                 draw("theme-${water.name.lowercase()}-${if (dark) "dark" else "light"}", model(if (dark) 50 else 80, look), 1100, 760)
             }
+        }
+    }
+
+    @Test
+    fun screens() {
+        assumeTrue(folder != null)
+        onWindowThread {
             val dark = Settings(theme = ThemeChoice.DARK)
             for ((n, screen) in listOf("week", "voyage", "patterns", "settings").withIndex()) for (light in listOf(false, true)) {
                 draw("$screen-${if (light) "light" else "dark"}", model(60, dark.copy(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK))) { scene, _ ->
@@ -112,6 +144,14 @@ class Gallery {
                 }
             }
             draw("settings-more", model(60, dark), 1240, 1560) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
+        }
+    }
+
+    @Test
+    fun moments() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            val dark = Settings(theme = ThemeChoice.DARK)
             for (light in listOf(false, true)) {
                 val look = dark.copy(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK)
                 val end = if (light) "light" else "dark"
@@ -135,18 +175,26 @@ class Gallery {
                 draw("editor-$end", model(100, look).also { m ->
                     m.replaceAll(m.state.copy(tasks = m.state.tasks.map { if (it.id == "t0") it.copy(steps = listOf(Step("Find the address", true), Step("Pack the papers"))) else it }))
                     m.note = null
-                }, 1240, 1000) { scene, _ -> scene.click(200f, 640f); clock(900) }
+                }, 1240, 1000) { scene, _ -> scene.click(260f, 550f); clock(900) }
                 draw("care-$end", model(100, look).apply { drink(1); drink(1); drink(1); slept(Sleep.BAD); mood(Mood.EVEN); move(20) }, 1240, 700)
             }
+        }
+    }
+
+    @Test
+    fun windows() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            val dark = Settings(theme = ThemeChoice.DARK)
             draw("quick-add", model(60, dark), 610, 140, { QuickAddWindow(it) {} })
             draw("voyage-narrow", model(100, dark).also { it.replaceAll(it.state.copy(sailed = 80, wearing = setOf(Gift.FLOWER, Gift.SCARF))); it.note = null }, 520, 1500) { scene, _ -> scene.click(213f, 79f); clock(900) }
             draw("empty-head", model(60, dark), 1240, 900) { scene, _ ->
-                scene.click(1130f, 535f); clock(900)
+                scene.click(1147f, 491f); clock(900)
             }
             draw("solid", model(15, dark.copy(glass = false)))
             draw("narrow", model(15, dark), 520, 1000)
             draw("tap-done", model(100, dark), 1240, 1000) { scene, save ->
-                scene.click(76f, 585f)
+                scene.click(206f, 555f)
                 for (at in 1..6) { clock(112); save("tap-$at") }
                 clock(900)
             }

@@ -2,11 +2,11 @@
 
 **Feel:** calm base, playful moments. Roomy layout, rounded cards, soft light and dark themes.
 
-**Tide control:** the signature. A wide pool of water that rises and falls as you drag. Its surface moves gently. Not a battery.
+**Tide control:** the signature. The sea from the side, across the whole window. Its surface rises and falls as you drag, and a small buoy shows the number. The days lie below it as deeper layers (see 007). Not a battery.
 
 **Colour:** follows the tide. Deep teal when high, sunlit yellow in the middle, soft violet when low. Each level keeps its own clear colour, and they blend just before the next.
 
-**The otter:** drawn in code, always in good spirits. It sits in the pool and answers what you do.
+**The otter:** drawn in code, always in good spirits. It sits in the boat and answers what you do.
 
 **Movement:** tasks glide to their new day *while* you drag. A reduced-motion setting turns movement off.
 

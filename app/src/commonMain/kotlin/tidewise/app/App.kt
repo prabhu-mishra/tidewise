@@ -4,11 +4,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -53,6 +56,9 @@ enum class Screen(val title: String, val key: Key) {
 }
 
 private data class Change(val from: Pair<Water, Boolean>, val to: Pair<Water, Boolean>, val part: Float)
+
+/** Text and cards never get wider than this in total. */
+private val WIDEST = 1480.dp
 
 /** The current colours, blending when the theme changes. */
 @Composable
@@ -83,9 +89,12 @@ private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: B
         model.state.energyOn(model.today).toFloat(), if (settings.reducedMotion) snap() else tween(280),
     )
     // The night always has the calm colours of low tide.
-    TideTheme(rememberLook(settings.water, dark, if (model.night == null) energy else 0f, settings.reducedMotion), settings.reducedMotion) {
+    val tide = if (model.night == null) energy else 0f
+    val page = rememberLook(settings.water, dark, tide, settings.reducedMotion)
+    val looks = Looks(page, (if (dark) page else rememberLook(settings.water, true, tide, settings.reducedMotion)).onWater(), remember(settings.water, dark) { depths(settings.water, dark) }, surfaceOf(settings.water, dark), dark)
+    TideTheme(page, settings.reducedMotion) {
         val gifts = remember(model.state.sailed, model.state.wearing) { model.state.gifts() }
-        CompositionLocalProvider(LocalGifts provides gifts) { content(energy, dark) }
+        CompositionLocalProvider(LocalGifts provides gifts, LocalLooks provides looks) { content(energy, dark) }
     }
 }
 
@@ -142,19 +151,29 @@ fun App(model: AppModel, computer: Computer) {
             },
             color = MaterialTheme.colorScheme.background,
         ) {
+            // The name and the tabs. In a narrow window the tabs go below the name.
+            val top: @Composable (Color) -> Unit = { ink ->
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Text("Tidewise", style = MaterialTheme.typography.titleLarge, color = ink, softWrap = false)
+                    val tabs = @Composable { back: Modifier -> Segments(Screen.entries.map { it to it.title }, screen, { screen = it }, back, role = Role.Tab) }
+                    if (screen == Screen.TODAY) OnWater { tabs(Modifier.background(LocalLooks.current.depths.first(), CircleShape)) } else tabs(Modifier)
+                }
+            }
             Sea(energy, settings.glass) {
-                Column(
+                if (screen == Screen.TODAY) BoxWithConstraints {
+                    val room = maxHeight
+                    val side = maxOf(if (maxWidth < 640.dp) 16.dp else 32.dp, (maxWidth - WIDEST) / 2)
+                    Box(Modifier.fillMaxSize().background(LocalLooks.current.depths.last()).verticalScroll(rememberScrollState())) {
+                        TodayScreen(model, energy, quickAdd, computer::time, room, side, { emptying = true }, { editing = it to false }, top)
+                    }
+                } else Column(
                     Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 32.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(Modifier.widthIn(max = 1480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        // In a narrow window the tabs go below the name.
-                        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, softWrap = false)
-                            Segments(Screen.entries.map { it to it.title }, screen, { screen = it }, role = Role.Tab)
-                        }
+                    Column(Modifier.widthIn(max = WIDEST).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        top(MaterialTheme.colorScheme.onBackground)
                         when (screen) {
-                            Screen.TODAY -> TodayScreen(model, energy, quickAdd, computer::time, { emptying = true }) { editing = it to false }
+                            Screen.TODAY -> Unit
                             Screen.WEEK -> WeekScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                             Screen.VOYAGE -> VoyageScreen(model)
                             Screen.LOGBOOK -> PatternsScreen(model, dark)

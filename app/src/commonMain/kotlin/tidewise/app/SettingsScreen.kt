@@ -71,6 +71,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                 settings.theme, { choice -> model.settings { it.copy(theme = choice) } },
             )
             Option("Glass", "Frosted panels with the sea behind them.", settings.glass) { on -> model.settings { it.copy(glass = on) } }
+            Option("Sky follows the clock", "Sunrise, day, sunset and stars on Today. Off keeps it at midday.", settings.skyFollowsClock) { on -> model.settings { it.copy(skyFollowsClock = on) } }
             Option("Reduce motion", "Stops the water, the rings and the gliding cards.", settings.reducedMotion) { on -> model.settings { it.copy(reducedMotion = on) } }
         }
         Panel("How much fits in a day") {

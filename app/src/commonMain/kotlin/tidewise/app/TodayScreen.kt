@@ -1,15 +1,20 @@
 package tidewise.app
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -17,22 +22,39 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import tidewise.core.Level
 import tidewise.core.Task
+import tidewise.core.daylight
 import tidewise.core.levelOf
 import tidewise.core.missed
 import tidewise.core.plusDays
@@ -48,60 +70,150 @@ private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: L
     return days.map { Column(it, byDay[it].orEmpty().sortedWith(inDayOrder(settling))) }
 }
 
+/** The sea from the side: the sky and the boat on top, and each day a deeper layer of water. [top] lies on the sky. */
 @Composable
-fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, onEmpty: () -> Unit, onOpen: (Task) -> Unit) {
+fun TodayScreen(
+    model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, height: Dp, side: Dp,
+    onEmpty: () -> Unit, onOpen: (Task) -> Unit, top: @Composable (Color) -> Unit,
+) {
     val state = model.state
     val today = model.today
     val energy = state.energyOn(today)
     val moves = remember(state.tasks, state.settings, levelOf(energy), today) { state.suggestions(today) }
-    val columns = remember(state.tasks, moves, today, model.settling) { columnsFor(state.tasks, moves, (0..4).map(today::plusDays), model.settling) }
-
+    val columns = remember(state.tasks, moves, today, model.settling) { columnsFor(state.tasks, moves, (0 until LAYERS).map(today::plusDays), model.settling) }
     val times = remember(state.tasks, today) { state.timesThisWeek(today) }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Tide(model, shownEnergy, energy)
-        CareRow(model, now)
-        Washed(model)
-        QuickAdd(model, quickAdd, onEmpty)
-        val missed = state.missed(today)
-        if (missed.isNotEmpty()) Missed(missed, model, onOpen)
-        Board(
+    val looks = LocalLooks.current
+    // In a narrow window the tabs take a second row, so the boat stays further down.
+    val roomy = side >= 32.dp
+    val sky = rememberSky(state.settings.skyFollowsClock, now)
+
+    Column(Modifier.fillMaxWidth().heightIn(min = height).background(looks.depths.last())) {
+        Box {
+            TideControl(shownEnergy, energy, model.finished, model.added, model.gesture, sky, looks.depths.first(), looks.surface, looks.water.scheme.primary, if (roomy) 150.dp else 206.dp, { model.act(Pose.WAVE) }, model::setEnergy,
+                Modifier.fillMaxWidth().height(if (roomy) 300.dp else 360.dp).clipToBounds())
+            Box(Modifier.padding(horizontal = side, vertical = 20.dp)) { top(sky.ink) }
+        }
+        OnWater {
+            Column(Modifier.fillMaxWidth().background(looks.depths.first()).padding(horizontal = side).padding(top = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Text(levelOf(energy).line(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Segments(listOf(Level.LOW to "Low tide", Level.MEDIUM to "Mid tide", Level.HIGH to "High tide"), levelOf(energy), { level ->
+                        model.setEnergy(when (level) { Level.LOW -> 20; Level.MEDIUM -> 55; Level.HIGH -> 90 })
+                    })
+                }
+                CareRow(model, now)
+                Washed(model)
+                QuickAdd(model, quickAdd, onEmpty)
+                val missed = state.missed(today)
+                if (missed.isNotEmpty()) Missed(missed, model, onOpen)
+            }
+        }
+        Layers(
             columns = columns,
-            rows = { width ->
-                when {
-                    width >= 1000 -> listOf(listOf(0 to 1.6f, 1 to 1f, 2 to 1f, 3 to 1f, 4 to 1f))
-                    width >= 720 -> listOf(listOf(0 to 1.4f, 1 to 1f, 2 to 1f), listOf(3 to 1f, 4 to 1f))
-                    width >= 480 -> listOf(listOf(0 to 1f), listOf(1 to 1f, 2 to 1f), listOf(3 to 1f, 4 to 1f))
-                    else -> (0..4).map { listOf(it to 1f) }
+            side = side,
+            gliding = !state.settings.reducedMotion,
+            panel = { DeepWater(it) },
+            header = { OnWater { LayerName(it, today) } },
+            footer = { column -> if (column.date == today) OnWater { TodayEnd(column.tasks, levelOf(energy)) } },
+            card = { column, task ->
+                val waiting = task.id in moves && column.date != today
+                Sinking(columns.indexOf(column)) {
+                    OnCard(sunken = waiting) { TaskCard(task, waiting = waiting,
+                        onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id,
+                        onStep = { model.toggleStep(task, it) }, times = if (task.repeat != null && column.date == today) times[task.title.lowercase()] ?: 0 else 0) }
                 }
             },
-            gliding = !state.settings.reducedMotion,
-            header = { DayHeader(it, today) },
-            footer = { column -> if (column.date == today) TodayEnd(column.tasks, levelOf(energy)) },
-            card = { column, task ->
-                TaskCard(task, waiting = task.id in moves && column.date != today,
-                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id,
-                    onStep = { model.toggleStep(task, it) }, times = if (task.repeat != null && column.date == today) times[task.title.lowercase()] ?: 0 else 0)
-            },
         )
+        Spacer(Modifier.weight(1f))
+        Seabed(Modifier.fillMaxWidth().height(110.dp))
     }
 }
 
 @Composable
-private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraints(Modifier.fillMaxWidth().glass().padding(20.dp)) {
-    val words: @Composable ColumnScope.() -> Unit = {
-        Text("${shown.roundToInt()}%", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
-        Text(levelOf(energy).line(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.heightIn(min = 48.dp))
-        Segments(listOf(Level.LOW to "Low tide", Level.MEDIUM to "Mid tide", Level.HIGH to "High tide"), levelOf(energy), { level ->
-            model.setEnergy(when (level) { Level.LOW -> 20; Level.MEDIUM -> 55; Level.HIGH -> 90 })
-        })
+private fun rememberSky(followsClock: Boolean, now: () -> LocalDateTime): SkyLook {
+    val looks = LocalLooks.current
+    var minute by remember { mutableStateOf(now().time) }
+    LaunchedEffect(followsClock) { while (followsClock) { minute = now().time; delay(30_000) } }
+    val light = if (followsClock) daylight(minute) else daylight(LocalTime(12, 0))
+    return remember(light, looks.dark) { skyOf(light, looks.dark) }
+}
+
+/** One layer. Its upper edge is a wave that lies over the layer above. */
+@Composable
+private fun DeepWater(index: Int) {
+    val color = LocalLooks.current.depths[index]
+    Canvas(Modifier) {
+        drawRect(color)
+        if (index == 0) return@Canvas
+        val swell = Swell(0f, 7.dp.toPx(), index * 1.7f, 1.4f, size.width)
+        drawPath(Path().apply {
+            moveTo(0f, 14.dp.toPx())
+            var x = 0f
+            while (x < size.width + 8f) { lineTo(x.coerceAtMost(size.width), swell.y(x)); x += 8f }
+            lineTo(size.width, 14.dp.toPx())
+            close()
+        }, color)
     }
-    val pool: @Composable (Modifier) -> Unit = { TideControl(shown, energy, model.finished, model.added, model.gesture, { model.act(Pose.WAVE) }, model::setEnergy, it.height(230.dp)) }
-    if (maxWidth > 640.dp) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(300.dp), content = words)
-        pool(Modifier.weight(1f))
-    } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(content = words)
-        pool(Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun LayerName(column: Column, today: LocalDate) {
+    val left = column.tasks.filter { !it.done }.sumOf { it.minutes }
+    val name = when (column.date) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; else -> column.date.weekday() }
+    Column(Modifier.fillMaxWidth()) {
+        Text(name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+        Text(listOfNotNull(column.date.short(), minutesLabel(left).takeIf { left > 0 }).joinToString(", "),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A task that goes deeper sways a little and leaves bubbles. */
+@Composable
+private fun Sinking(layer: Int, content: @Composable () -> Unit) {
+    val still = LocalStill.current
+    val fall = remember { Animatable(1f) }
+    var was by remember { mutableIntStateOf(layer) }
+    LaunchedEffect(layer) {
+        val deeper = layer > was
+        was = layer
+        if (deeper && !still) { fall.snapTo(0f); fall.animateTo(1f, tween(900, easing = LinearEasing)) }
+    }
+    Box(
+        Modifier.graphicsLayer { rotationZ = 2.4f * sin(fall.value * 3.5f * PI.toFloat()) * (1f - fall.value) }
+            .drawBehind {
+                val part = fall.value
+                if (part < 1f) for ((n, x) in listOf(0.22f, 0.5f, 0.71f).withIndex()) {
+                    val up = (part * 1.25f - n * 0.12f).coerceIn(0f, 1f)
+                    if (up > 0f) drawCircle(Color.White, (3f + n % 2 * 1.8f).dp.toPx(), Offset(size.width * x + 5.dp.toPx() * sin(up * 9f + n), -46.dp.toPx() * up), alpha = 0.6f * (1f - up), style = Stroke(1.5.dp.toPx()))
+                }
+            },
+        propagateMinConstraints = true,
+    ) { content() }
+}
+
+/** The ground of the sea, below the last day. */
+@Composable
+private fun Seabed(modifier: Modifier) {
+    val looks = LocalLooks.current
+    Canvas(modifier) {
+        val deep = looks.depths.last()
+        val sand = lerp(deep, Color(0xFFE3C48F), 0.30f)
+        val ground = Swell(size.height - 34.dp.toPx(), 9.dp.toPx(), 0.8f, 0.9f, size.width)
+        val kelp = lerp(deep, Color(0xFF6FA35A), 0.45f)
+        for ((n, x) in listOf(0.06f, 0.085f, 0.11f, 0.71f, 0.735f, 0.93f).withIndex()) {
+            val foot = Offset(size.width * x, ground.y(size.width * x) + 6.dp.toPx())
+            val tall = (34 + n * 23 % 32).dp.toPx()
+            drawPath(Path().apply {
+                moveTo(foot.x, foot.y)
+                cubicTo(foot.x - 12.dp.toPx(), foot.y - tall * 0.35f, foot.x + 13.dp.toPx(), foot.y - tall * 0.65f, foot.x - 2.dp.toPx(), foot.y - tall)
+            }, kelp, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+        }
+        water(ground, sand)
+        val stone = lerp(sand, Color.Black, 0.16f)
+        for ((x, r) in listOf(0.20f to 9f, 0.225f to 5f, 0.47f to 7f, 0.83f to 11f, 0.855f to 6f)) {
+            val at = Offset(size.width * x, ground.y(size.width * x) + 3.dp.toPx())
+            drawOval(stone, at - Offset(r.dp.toPx() * 1.4f, r.dp.toPx() * 0.7f), Size(r.dp.toPx() * 2.8f, r.dp.toPx() * 1.6f))
+        }
     }
 }
 
@@ -110,7 +222,7 @@ fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = nu
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(text, model.today) { readTask(text, model.today, "preview") }
     fun add() { if (model.addText(text)) { text = ""; onAdded() } }
-    Column(Modifier.glass().padding(16.dp)) {
+    Column(if (LocalWet.current) Modifier else Modifier.glass().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,

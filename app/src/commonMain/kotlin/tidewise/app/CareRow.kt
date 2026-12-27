@@ -35,7 +35,7 @@ import tidewise.core.careOn
 
 /** Small things worth noticing today. Nothing here has a target. */
 @Composable
-fun CareRow(model: AppModel, now: () -> LocalDateTime) = Column(Modifier.fillMaxWidth().glass().padding(horizontal = 16.dp, vertical = 10.dp)) {
+fun CareRow(model: AppModel, now: () -> LocalDateTime) = Column(Modifier.fillMaxWidth()) {
     val shown = model.state.settings.care
     val day = model.state.careOn(model.today)
     FlowRow(

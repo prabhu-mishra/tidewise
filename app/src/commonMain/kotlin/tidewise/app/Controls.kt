@@ -40,7 +40,7 @@ enum class Weight { STRONG, PLAIN, QUIET }
 fun Action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, weight: Weight = Weight.PLAIN, small: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val shape = CircleShape
-    val ink = when (weight) { Weight.STRONG -> colors.onPrimary; Weight.PLAIN -> colors.onSurface; Weight.QUIET -> colors.primary }
+    val ink = when (weight) { Weight.STRONG -> colors.onPrimary; Weight.PLAIN -> colors.onSurface; Weight.QUIET -> LocalSea.current.link }
     Box(
         modifier.alpha(if (enabled) 1f else 0.45f)
             .clickable(null, touch(shape, if (weight == Weight.STRONG) colors.onPrimary else colors.primary), enabled, role = Role.Button, onClick = onClick)
@@ -69,25 +69,28 @@ fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     ) { Text(text, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
 }
 
+/** Far outside, because a bounce can go a little below zero. */
+private const val NOWHERE = -10_000f
+
 /** A choice of exactly one. The highlight slides to it. */
 @Composable
 fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, small: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val still = LocalStill.current
     val spots = remember { mutableStateMapOf<T, Pair<Float, Float>>() }
-    val left = remember { Animatable(-1f) }
+    val left = remember { Animatable(NOWHERE) }
     val width = remember { Animatable(0f) }
     val spot = spots[selected]
     LaunchedEffect(spot) {
-        val (x, w) = spot ?: return@LaunchedEffect left.snapTo(-1f)
-        if (left.value < 0f || still) { left.snapTo(x); width.snapTo(w) } else {
+        val (x, w) = spot ?: return@LaunchedEffect left.snapTo(NOWHERE)
+        if (left.value == NOWHERE || still) { left.snapTo(x); width.snapTo(w) } else {
             launch { left.animateTo(x, spring(0.72f, 420f)) }
             launch { width.animateTo(w, spring(0.8f, 420f)) }
         }
     }
     Row(
         modifier.background(LocalSea.current.card, CircleShape).border(1.dp, colors.outlineVariant, CircleShape).padding(if (small) 3.dp else 4.dp)
-            .drawBehind { if (left.value >= 0f) drawRoundRect(colors.primary, Offset(left.value, 0f), Size(width.value, size.height), CornerRadius(size.height / 2)) }
+            .drawBehind { if (left.value != NOWHERE) drawRoundRect(colors.primary, Offset(left.value, 0f), Size(width.value, size.height), CornerRadius(size.height / 2)) }
             .selectableGroup(),
     ) {
         options.forEach { (value, name) ->

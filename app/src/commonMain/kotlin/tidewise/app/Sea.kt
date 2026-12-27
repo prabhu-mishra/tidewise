@@ -99,7 +99,8 @@ private fun DrawScope.scene(whole: Size, energy: Float, colors: SeaColors) {
 @Composable
 fun Modifier.glass(shape: Shape = MaterialTheme.shapes.large): Modifier {
     val frost = LocalFrost.current
-        ?: return background(MaterialTheme.colorScheme.surfaceContainer, shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).clip(shape)
+    if (LocalWet.current && frost != null) return background(LocalSea.current.card, shape).border(1.dp, LocalSea.current.edge, shape).clip(shape)
+    if (frost == null) return background(MaterialTheme.colorScheme.surfaceContainer, shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).clip(shape)
     var at by remember { mutableStateOf(Offset.Zero) }
     val edge = frost.colors.edge
     return onGloballyPositioned { at = it.positionInRoot() }

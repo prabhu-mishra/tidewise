@@ -67,7 +67,7 @@ fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> U
             .then(when {
                 // Solid, because it glides over the others on its way down.
                 task.done -> Modifier.background(colors.surfaceContainer, shape)
-                waiting -> Modifier.border(1.5.dp, colors.primary, shape)
+                waiting -> Modifier.background(LocalSea.current.card, shape)
                 task.important -> Modifier.background(colors.primaryContainer, shape)
                 else -> Modifier.background(LocalSea.current.card, shape)
             })

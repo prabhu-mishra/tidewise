@@ -104,16 +104,16 @@ class AppTest : AppTesting() {
     @Test
     fun aFinishedTaskStaysPutWhileItsTickIsDrawn() = start("call mum !", "sweep", still = false) { model ->
         mainClock.autoAdvance = false
-        fun top(title: String) = onNodeWithText(title).getUnclippedBoundsInRoot().top
+        fun left(title: String) = onNodeWithText(title).getUnclippedBoundsInRoot().left
         mainClock.advanceTimeBy(1000)
-        val before = top("Call mum")
+        val before = left("Call mum")
         onNodeWithContentDescription("Done: Call mum").performClick()
         mainClock.advanceTimeBy(400)
         assertEquals(setOf("t0"), model.settling)
-        assertTrue(top("Call mum") < top("Sweep"))
+        assertTrue(left("Call mum") < left("Sweep"))
         mainClock.advanceTimeBy(2500)
         assertTrue(model.settling.isEmpty())
-        assertTrue(top("Call mum") > before && top("Call mum") > top("Sweep"))
+        assertTrue(left("Call mum") > before && left("Call mum") > left("Sweep"))
     }
 
     @Test
@@ -156,5 +156,26 @@ class AppTest : AppTesting() {
         assertEquals(listOf("Milk", "Dentist", "Tidy"), model.state.tasks.map { it.title })
         onNodeWithText("Undo").performClick()
         assertTrue(model.state.tasks.isEmpty())
+    }
+
+    @Test
+    fun tasksSinkBelowTodayAndFloatBack() = start("doctor 3pm 1h", "edit video 2h") { model ->
+        fun depth(title: String) = onNodeWithText(title).getUnclippedBoundsInRoot().top
+        val tomorrow = onNodeWithText("Tomorrow")
+        assertTrue(depth("Edit video") < tomorrow.getUnclippedBoundsInRoot().top)
+        onNodeWithText("Low tide").performClick()
+        waitForIdle()
+        assertTrue(depth("Edit video") >= tomorrow.getUnclippedBoundsInRoot().top)
+        assertTrue(depth("Doctor") < tomorrow.getUnclippedBoundsInRoot().top)
+        onNodeWithText("High tide").performScrollTo().performClick()
+        waitForIdle()
+        assertTrue(depth("Edit video") < tomorrow.getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun theSkyCanStayAtMidday() = start { model ->
+        onNodeWithText("Settings").performClick()
+        onNodeWithText("Sky follows the clock").performScrollTo().performClick()
+        assertTrue(!model.state.settings.skyFollowsClock)
     }
 }

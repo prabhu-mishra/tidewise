@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.plusDays
-import kotlin.math.sin
 
 /** Deep, but with the colour of the water in it. */
 fun nightSky(colors: ColorScheme): Color = lerp(lerp(colors.background, Color.Black, 0.3f), colors.primary, 0.05f)
@@ -38,10 +37,7 @@ fun NightScreen(model: AppModel, since: LocalDateTime) {
     val sea = lerp(sky, colors.primary, 0.24f)
     Box(Modifier.fillMaxSize().background(sky)) {
         Canvas(Modifier.fillMaxSize()) {
-            for (n in 0 until 34) {
-                val at = Offset(size.width * ((n * 0.6180f) % 1f), size.height * 0.52f * ((n * 0.7549f) % 1f))
-                drawCircle(Color.White, (0.8f + n % 3 * 0.4f).dp.toPx(), at, alpha = 0.22f + 0.16f * sin(turn * (1 + n % 3) + n))
-            }
+            stars(turn, height = size.height * 0.52f)
             val front = Swell(size.height * 0.68f, 7.dp.toPx(), turn, 1f, size.width)
             water(Swell(size.height * 0.665f, 8.dp.toPx(), turn + 2f, 1.3f, size.width), lerp(sky, colors.primary, 0.12f))
             water(front, sea)

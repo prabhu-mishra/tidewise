@@ -29,10 +29,10 @@ class OtterTest : AppTesting() {
     @Test
     fun clickingTheOtterWavesAndLeavesTheTideAlone() = start { model ->
         val pool = onNodeWithContentDescription("Tide, your energy today")
-        pool.performMouseInput { click(Offset(width * 0.7f, height * 0.25f)) }
+        pool.performMouseInput { click(Offset(width * 0.55f, height * 0.4f)) }
         assertEquals(Pose.WAVE, model.gesture.pose)
         assertEquals(100, model.state.energyOn(today))
-        pool.performMouseInput { click(Offset(width * 0.2f, height * 0.6f)) }
+        pool.performMouseInput { click(Offset(width * 0.2f, height * 0.7f)) }
         assertTrue(model.state.energyOn(today) < 100)
     }
 

@@ -2,6 +2,7 @@ package tidewise.app
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -39,7 +40,7 @@ private fun paletteOf(water: Water, dark: Boolean): Palette = when (water) {
 
 /** The scene behind the window, and the glass in front of it. */
 @Immutable
-data class SeaColors(val sky: Color, val sea: Color, val sun: Color, val tint: Color, val edge: Color, val card: Color)
+data class SeaColors(val sky: Color, val sea: Color, val sun: Color, val tint: Color, val edge: Color, val card: Color, val link: Color)
 
 val LocalSea = staticCompositionLocalOf<SeaColors> { error("Used outside TideTheme") }
 
@@ -65,7 +66,7 @@ fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
             ),
             SeaColors(
                 sky = lerp(colors.base, colors.high, 0.07f), sea = lerp(colors.base, colors.high, 0.30f), sun = lerp(colors.base, colors.middle, 0.35f),
-                tint = lifted(0.045f).copy(alpha = 0.60f), edge = Color.White.copy(alpha = 0.26f), card = Color.White.copy(alpha = 0.075f),
+                tint = lifted(0.045f).copy(alpha = 0.60f), edge = Color.White.copy(alpha = 0.26f), card = Color.White.copy(alpha = 0.075f), link = accent,
             ),
         )
     } else {
@@ -81,11 +82,63 @@ fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
             ),
             SeaColors(
                 sky = lerp(colors.base, colors.high, 0.09f), sea = lerp(colors.base, colors.high, 0.30f), sun = lerp(colors.base, colors.middle, 0.30f),
-                tint = Color.White.copy(alpha = 0.55f), edge = Color.White.copy(alpha = 0.95f), card = Color.White.copy(alpha = 0.78f),
+                tint = Color.White.copy(alpha = 0.55f), edge = Color.White.copy(alpha = 0.95f), card = Color.White.copy(alpha = 0.78f), link = accent,
             ),
         )
     }
 }
+
+/** How many days Today shows, each as one layer of water. */
+const val LAYERS = 5
+
+/** The colour of each layer, from just under the surface to the deepest. It is water in every theme, so it does not follow the tide. */
+fun depths(water: Water, dark: Boolean): List<Color> {
+    val color = paletteOf(water, dark = false).high
+    val (first, last) = if (dark) lerp(color, Color(0xFF050E15), 0.52f) to lerp(color, Color(0xFF03090E), 0.93f)
+    else lerp(color, Color.Black, 0.07f) to lerp(color, Color(0xFF04121C), 0.74f)
+    return List(LAYERS) { lerp(first, last, it / (LAYERS - 1f)) }
+}
+
+/** Where the light still reaches. */
+fun surfaceOf(water: Water, dark: Boolean): Color = lerp(depths(water, dark).first(), paletteOf(water, dark = true).high, if (dark) 0.24f else 0.38f)
+
+/** For what lies straight on the water. Always light on dark. */
+fun Look.onWater() = Look(
+    scheme.copy(
+        onSurface = Color.White, onBackground = Color.White, onSurfaceVariant = Color(0xFFF0F6F7),
+        outline = Color.White.copy(alpha = 0.62f), outlineVariant = Color.White.copy(alpha = 0.26f),
+    ),
+    sea.copy(card = Color.White.copy(alpha = 0.10f), edge = Color.White.copy(alpha = 0.26f), link = lerp(scheme.primary, Color.White, 0.8f)),
+)
+
+/** Both looks of Today: cards belong to the page, the rest lies on the water. */
+@Immutable
+class Looks(val page: Look, val water: Look, val depths: List<Color>, val surface: Color, val dark: Boolean)
+
+val LocalLooks = staticCompositionLocalOf<Looks> { error("Used outside TideTheme") }
+
+/** True where panels lie on the water and there is nothing to blur behind them. */
+val LocalWet = staticCompositionLocalOf { false }
+
+@Composable
+fun OnWater(content: @Composable () -> Unit) = Within(LocalLooks.current.water, true, content)
+
+/** A task. In the light theme it is like paper. A [sunken] one is only suggested for its day, so the water shows through. */
+@Composable
+fun OnCard(sunken: Boolean, content: @Composable () -> Unit) {
+    val looks = LocalLooks.current
+    Within(if (sunken) looks.water else looks.page.onPaper(looks.water.scheme.primary, looks.depths.first(), looks.dark), true, content)
+}
+
+fun Look.onPaper(accent: Color, layer: Color, dark: Boolean) =
+    if (dark) Look(scheme.copy(primaryContainer = lerp(lerp(layer, Color.White, 0.06f), accent, 0.20f), surfaceContainer = lerp(layer, Color.White, 0.05f), onSurfaceVariant = Color(0xFFDCE6E8), outline = Color(0xFFA9B7BA)), sea)
+    else Look(scheme.copy(primaryContainer = lerp(Color.White, accent, 0.36f)), sea.copy(card = Color.White.copy(alpha = 0.95f)))
+
+@Composable
+private fun Within(look: Look, wet: Boolean, content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = look.scheme, shapes = shapes, typography = type) {
+        CompositionLocalProvider(LocalSea provides look.sea, LocalWet provides wet, LocalContentColor provides look.scheme.onSurface, content = content)
+    }
 
 /** A step between two looks, for changing theme. */
 fun blend(from: Look, to: Look, part: Float): Look {
@@ -101,7 +154,7 @@ fun blend(from: Look, to: Look, part: Float): Look {
             surfaceContainerHighest = mix { scheme.surfaceContainerHighest },
             outline = mix { scheme.outline }, outlineVariant = mix { scheme.outlineVariant },
         ),
-        SeaColors(mix { sea.sky }, mix { sea.sea }, mix { sea.sun }, mix { sea.tint }, mix { sea.edge }, mix { sea.card }),
+        SeaColors(mix { sea.sky }, mix { sea.sea }, mix { sea.sun }, mix { sea.tint }, mix { sea.edge }, mix { sea.card }, mix { sea.link }),
     )
 }
 

@@ -9,7 +9,7 @@ Every press gets an answer, and the answer shows what changed. Nothing moves on 
 | Press anything | It dips slightly and rings spread from the pointer. A very quick click still shows it |
 | Finish a task | The tick is drawn, droplets jump out, the title is struck through from left to right, and the boat hops |
 | Undo a finished task | The tick and the line go away. No droplets, no hop |
-| Add a task | A drop falls into the pool, and the new card grows into place |
+| Add a task | A drop falls into the sea, and the new card grows into place |
 | Drag the tide | The water sloshes more the faster you drag, then settles |
 | Switch screen or choice | The highlight slides to the new one |
 | Change theme | Colours blend into the new ones |

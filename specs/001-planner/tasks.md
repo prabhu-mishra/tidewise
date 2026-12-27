@@ -46,8 +46,8 @@
 
 - [x] Our own words, and yellow for mid tide
 - [x] Letters
-- [ ] The sea on top, and days as layers
-- [ ] A sky that follows the clock
+- [x] The sea on top, and days as layers
+- [x] A sky that follows the clock
 - [ ] Shell, kelp blanket and breathing
 - [ ] The desktop's own reduce motion setting
 

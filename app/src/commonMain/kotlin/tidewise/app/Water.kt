@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -60,16 +61,24 @@ fun DrawScope.wave(level: Float, height: Float, phase: Float, color: Color) = wa
 fun DrawScope.water(level: Float, height: Float, phase: Float, speed: Float, color: Color) =
     water(Swell(level, height, phase, speed, size.width), color)
 
-fun DrawScope.water(swell: Swell, color: Color) {
-    val path = Path().apply {
-        moveTo(0f, size.height)
-        var x = 0f
-        while (x < size.width) { lineTo(x, swell.y(x)); x += 6f }
-        lineTo(size.width, swell.y(size.width))
-        lineTo(size.width, size.height)
-        close()
-    }
-    drawPath(path, color)
+fun DrawScope.water(swell: Swell, color: Color) = drawPath(body(swell), color)
+
+/** Water with a line of [foam] on top. */
+fun DrawScope.water(swell: Swell, brush: Brush, foam: Color) {
+    val path = body(swell)
+    drawPath(path, brush)
+    // The sides and the bottom of this line are outside the picture.
+    drawPath(path, foam, style = Stroke(1.6.dp.toPx()))
+}
+
+private fun DrawScope.body(swell: Swell) = Path().apply {
+    val out = 4.dp.toPx()
+    moveTo(-out, size.height + out)
+    var x = -out
+    while (x < size.width + out) { lineTo(x, swell.y(x)); x += 6f }
+    lineTo(size.width + out, swell.y(size.width + out))
+    lineTo(size.width + out, size.height + out)
+    close()
 }
 
 /** Falls for the first third, then leaves rings on the surface. */
