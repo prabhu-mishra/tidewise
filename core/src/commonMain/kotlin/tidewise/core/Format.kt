@@ -51,6 +51,8 @@ private fun PlannerState.broughtUpFrom(version: Int, root: JsonObject): PlannerS
     // Version 6 replaced the switch for glass with a design.
     val glass = ((root["settings"] as? JsonObject)?.get("glass") as? JsonPrimitive)?.booleanOrNull
     if (version < 6 && glass == false) state = state.copy(settings = state.settings.copy(design = Design.PAPER))
+    // Version 8 added a screen that an older file cannot have turned off.
+    if (version < 8) state = state.copy(settings = state.settings.copy(places = state.settings.places + Place.NOTES))
     return state
 }
 
@@ -63,6 +65,7 @@ private fun PlannerState.isSound(): Boolean =
         bottles.distinctBy { it.id }.size == bottles.size &&
         listOf(habits.map { it.id to it.title }, routine.map { it.id to it.title }, workouts.map { it.id to it.title }, trackers.map { it.id to it.title })
             .all { list -> list.distinctBy { it.first }.size == list.size && list.all { (id, title) -> id.isNotBlank() && title.isNotBlank() } } &&
+        memos.distinctBy { it.id }.size == memos.size && memos.all { it.id.isNotBlank() } &&
         workouts.all { it.minutes in MINUTES_RANGE } && habits.all { it.days.isNotEmpty() && it.days.all { day -> day in 1..7 } } &&
         trackers.all { it.values.values.all { value -> value in 1..1440 } } &&
         settings.lowBudget >= 0 && settings.mediumBudget >= 0 && settings.remindBefore in 0..1440

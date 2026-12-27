@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 7
+const val STATE_VERSION = 8
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -59,6 +59,21 @@ enum class Design { GLASS, CLAY, PAPER }
 @Serializable
 enum class Corners { MATCH, SLIGHT, ROUND, FULL }
 
+/** The letters everything is written in. */
+@Serializable
+enum class Letters { ROUND, SIMPLE, HAND, CLEAR }
+
+@Serializable
+enum class TextSize(val percent: Int) { SMALL(90), NORMAL(100), LARGE(115), HUGE(130) }
+
+/** What the Calendar shows. */
+@Serializable
+enum class Span { WEEK, MONTH }
+
+/** Icons to choose from for a habit or a tracker. */
+@Serializable
+enum class Sign { DROP, CUP, POT, APPLE, PILL, HEART, SMILE, SUN, MOON, BED, HOUSE, LEAF, FLOWER, PAW, FISH, SHOE, BIKE, DUMBBELL, BOOK, PEN, MUSIC, PHONE, STAR, BOX }
+
 /** What to hear while focusing. */
 @Serializable
 enum class Ambience { NONE, RAIN, SEA, NIGHT }
@@ -85,6 +100,9 @@ data class Settings(
     val skyFollowsClock: Boolean = true,
     val parts: Set<DayPart> = DayPart.entries.toSet(),
     val places: Set<Place> = Place.entries.toSet(),
+    val letters: Letters = Letters.ROUND,
+    val textSize: TextSize = TextSize.NORMAL,
+    val span: Span = Span.MONTH,
 )
 
 @Serializable
@@ -103,6 +121,7 @@ data class PlannerState(
     val routine: List<RoutineStep> = emptyList(),
     val workouts: List<Workout> = emptyList(),
     val trackers: List<Tracker> = emptyList(),
+    val memos: List<Memo> = emptyList(),
 ) {
     fun energyOn(date: LocalDate): Int = energy[date] ?: 100
 }

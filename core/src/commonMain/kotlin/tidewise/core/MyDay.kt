@@ -13,7 +13,7 @@ enum class DayPart { WEEK, HABITS, SELF_CARE, FITNESS, TRACKERS, COMING_UP, TASK
 
 /** The screens that can be turned off. */
 @Serializable
-enum class Place { MY_DAY, WEEK, VOYAGE, LOGBOOK }
+enum class Place { MY_DAY, WEEK, NOTES, VOYAGE, LOGBOOK }
 
 /** [days] uses 1 for Monday to 7 for Sunday. [small] is what is enough on a low day. */
 @Serializable
@@ -24,6 +24,7 @@ data class Habit(
     val small: String = "",
     val remindAt: LocalTime? = null,
     val done: Set<LocalDate> = emptySet(),
+    val sign: Sign? = null,
 ) {
     fun isOn(date: LocalDate): Boolean = date.dayOfWeek.isoDayNumber in days
     fun titleAt(level: Level): String = if (level == Level.LOW && small.isNotBlank()) small else title
@@ -44,7 +45,7 @@ data class Workout(val id: String, val title: String, val date: LocalDate, val m
 enum class TrackerKind { COUNT, YES, SCALE, MINUTES }
 
 @Serializable
-data class Tracker(val id: String, val title: String, val kind: TrackerKind, val values: Map<LocalDate, Int> = emptyMap()) {
+data class Tracker(val id: String, val title: String, val kind: TrackerKind, val values: Map<LocalDate, Int> = emptyMap(), val sign: Sign? = null) {
     fun on(date: LocalDate): Int = values[date] ?: 0
 
     fun with(date: LocalDate, value: Int): Tracker {

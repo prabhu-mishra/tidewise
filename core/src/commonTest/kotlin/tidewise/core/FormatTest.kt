@@ -66,6 +66,28 @@ class FormatTest {
     }
 
     @Test
+    fun aFileFromBeforeNotesKeepsItsSwitchesAndGetsNotes() {
+        fun with(vararg places: Place) = state.copy(settings = state.settings.copy(places = places.toSet()))
+        var older = encodeState(with(Place.WEEK)).replace("\"version\": $STATE_VERSION", "\"version\": 7")
+        for (name in listOf("letters", "textSize", "span")) older = older.replace(Regex(",\\s*\"$name\": \"[A-Z]*\""), "")
+        older = older.replace(Regex(",\\s*\"memos\": \\[\\s*]"), "")
+        assertTrue("memos" !in older && "letters" !in older && "span" !in older)
+        assertEquals(Decoded.Ok(with(Place.WEEK, Place.NOTES), 7), decodeState(older))
+        assertEquals(Decoded.Ok(with(Place.WEEK)), decodeState(encodeState(with(Place.WEEK))), "Turned off since")
+    }
+
+    @Test
+    fun notesAndIconsAreKept() {
+        val full = state.writeMemo("m", "Anna\n\"gift\" ₹200", kotlinx.datetime.LocalDateTime(2026, 12, 28, 9, 30)).pinMemo("m")
+            .saveHabit(Habit("h", "Read", sign = Sign.BOOK)).saveTracker(Tracker("t", "Coffee", TrackerKind.COUNT, sign = Sign.CUP))
+            .let { it.copy(settings = it.settings.copy(letters = Letters.HAND, textSize = TextSize.HUGE, span = Span.WEEK)) }
+        assertEquals(Decoded.Ok(full), decodeState(encodeState(full)))
+        assertEquals(Decoded.Damaged, decodeState(encodeState(full.copy(memos = full.memos + full.memos))))
+        val strange = encodeState(full).replace("\"BOOK\"", "\"ROCKET\"")
+        assertEquals(Decoded.Ok(full.saveHabit(Habit("h", "Read"))), decodeState(strange))
+    }
+
+    @Test
     fun anUnknownDesignBecomesGlass() =
         assertEquals(Decoded.Ok(state), decodeState(encodeState(state).replace("\"GLASS\"", "\"WOOD\"").replace("\"MATCH\"", "\"SPIKY\"")))
 }
