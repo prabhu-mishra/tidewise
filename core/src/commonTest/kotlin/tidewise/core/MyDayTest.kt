@@ -35,13 +35,15 @@ class MyDayTest {
     fun aHabitRemindsOnceUntilItIsTicked() {
         val state = empty.saveHabit(read.copy(remindAt = LocalTime(20, 0))).setEnergy(today, 10)
         fun due(at: String, state: PlannerState, sent: Reminders = Reminders()) = state.dueReminders(LocalDateTime.parse(at), sent)
-        val task = due("2026-12-30T19:55", state).single()
+        assertTrue(due("2026-12-30T19:59", state).isEmpty())
+        assertEquals(1, due("2026-12-30T20:00", state).size)
+        val task = due("2026-12-30T20:05", state).single()
         assertEquals("One page", task.title)
         assertEquals("h", state.habitOf(task.id)?.id)
-        assertTrue(due("2026-12-30T19:56", state, Reminders().afterSending(listOf(task))).isEmpty())
-        assertTrue(due("2026-12-30T19:55", state.toggleHabit("h", today, today)).isEmpty())
-        assertTrue(due("2026-12-31T19:55", state).isEmpty(), "Not a day of this habit")
-        assertTrue(due("2026-12-30T19:55", state.copy(settings = state.settings.copy(parts = emptySet()))).isEmpty())
+        assertTrue(due("2026-12-30T20:06", state, Reminders().afterSending(listOf(task))).isEmpty())
+        assertTrue(due("2026-12-30T20:05", state.toggleHabit("h", today, today)).isEmpty())
+        assertTrue(due("2026-12-31T20:05", state).isEmpty(), "Not a day of this habit")
+        assertTrue(due("2026-12-30T20:05", state.copy(settings = state.settings.copy(parts = emptySet()))).isEmpty())
     }
 
     @Test

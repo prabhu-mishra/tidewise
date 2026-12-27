@@ -32,7 +32,7 @@ No streaks, percentages or goals. Words say what was done, never what was not.
 | Not ticked at all | No words about it |
 | "Read a chapter" with the small version "One page", at low tide | The small version is shown, and a tick counts just the same |
 | The same habit without a small version | Shown as it is |
-| A time to remind, not ticked yet | One reminder, by the same rules as a task. Done ticks it |
+| Remind at 8 pm, not ticked yet | One reminder at 8 pm, not earlier. Up to 15 minutes late if the computer slept. Done ticks it |
 | Deleted | Can be undone |
 
 ## Self-care

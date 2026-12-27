@@ -23,7 +23,7 @@ data class Reminders(val sent: Set<String> = emptySet(), val later: Map<String, 
     fun snooze(id: String, now: LocalDateTime): Reminders = copy(later = later + (id to now.wallMinutes() + SNOOZE))
 }
 
-/** The tasks to remind about now. */
+/** The tasks to remind about now. A habit has a time to be reminded at, so it comes at that very minute. */
 fun PlannerState.dueReminders(now: LocalDateTime, reminders: Reminders): List<Task> {
     if (!settings.reminders) return emptyList()
     val minute = now.wallMinutes()
@@ -35,7 +35,7 @@ fun PlannerState.dueReminders(now: LocalDateTime, reminders: Reminders): List<Ta
             task.done || task.id in moved -> false
             back != null -> minute >= back
             start == null || task.reminderKey() in reminders.sent -> false
-            else -> minute in start - settings.remindBefore..start + LATE
+            else -> minute in start - (if (habitOf(task.id) != null) 0 else settings.remindBefore)..start + LATE
         }
     }.sortedBy { it.start() }
 }

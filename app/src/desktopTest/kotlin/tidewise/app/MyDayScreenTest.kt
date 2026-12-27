@@ -127,7 +127,7 @@ class MyDayScreenTest : AppTesting() {
     @Test
     fun aReminderOfAHabitTicksIt() = start { model ->
         model.change { it.copy(habits = listOf(Habit("a", "Read", remindAt = kotlinx.datetime.LocalTime(20, 0)))) }
-        val task = model.takeReminders(LocalDateTime.parse("2026-12-27T19:55")).single()
+        val task = model.takeReminders(LocalDateTime.parse("2026-12-27T20:00")).single()
         model.finish(task.id)
         assertEquals(setOf(today), model.state.habits.single().done)
     }
