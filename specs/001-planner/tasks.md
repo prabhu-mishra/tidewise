@@ -20,4 +20,11 @@
 - [x] Five themes
 - [x] Glass panels over a sea and sun
 
-Later: `.deb`, `.rpm` and AUR packages, reminders, then other systems.
+## Reminders, tray and quick add from anywhere (spec 004)
+
+- [x] Reminders with buttons
+- [x] Tray, and one Tidewise at a time
+- [x] Quick add window
+- [x] Start at login
+
+Later: `.deb`, `.rpm` and AUR packages, then other systems.
