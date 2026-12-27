@@ -5,31 +5,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import tidewise.core.Bottle
 import tidewise.core.DayCare
 import tidewise.core.Focus
+import tidewise.core.Gift
 import tidewise.core.Mood
 import tidewise.core.PlannerState
 import tidewise.core.Reminders
 import tidewise.core.Sleep
 import tidewise.core.Task
+import tidewise.core.add
 import tidewise.core.careOn
 import tidewise.core.changeCare
 import tidewise.core.dueReminders
-import tidewise.core.tideAfter
-import tidewise.core.add
 import tidewise.core.find
 import tidewise.core.finish
 import tidewise.core.keepToday
 import tidewise.core.moveTo
+import tidewise.core.openBottle
 import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.remove
+import tidewise.core.removeBottle
 import tidewise.core.setEnergy
 import tidewise.core.skip
 import tidewise.core.startDay
 import tidewise.core.suggestions
+import tidewise.core.takeOff
+import tidewise.core.throwBottle
+import tidewise.core.tideAfter
+import tidewise.core.toggleStep
 import tidewise.core.unfinish
 import tidewise.core.update
+import tidewise.core.voyage
+import tidewise.core.wear
 
 /** A short note at the bottom of the window. [before] is set when it can be undone. */
 data class Note(val text: String, val before: PlannerState? = null)
@@ -157,12 +166,41 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
 
     fun toggle(task: Task) {
         if (!task.done) { finished++; act(Pose.CHEER) }
+        val found = state.voyage().found.size
         settling = if (task.done || state.settings.reducedMotion) settling - task.id else settling + task.id
         state = if (task.done) state.unfinish(task.id) else state.finish(task.id, today)
+        state.voyage().found.drop(found).lastOrNull()?.let { note = Note("You reached ${it.label()}. The otter found ${it.gift.label()}.") }
     }
 
     fun save(task: Task) {
         if (state.find(task.id) == null) add(task) else state = state.update(task)
+    }
+
+    fun toggleStep(task: Task, index: Int) { state = state.toggleStep(task.id, index) }
+
+    fun addAll(tasks: List<Task>) {
+        if (tasks.isEmpty()) return
+        undoable(if (tasks.size == 1) "1 task was added." else "${tasks.size} tasks were added.") { tasks.fold(it) { all, task -> all.add(task) } }
+        showNew(tasks.last().id)
+    }
+
+    fun wear(gift: Gift) { state = if (gift in state.wearing) state.takeOff(gift) else state.wear(gift) }
+
+    fun throwBottle(text: String, opens: LocalDate) {
+        state = state.throwBottle(text, today, opens)
+        act(Pose.WAVE)
+        note = Note("The bottle is at sea. It comes back ${opens.label(today)}.")
+    }
+
+    /** The bottle being read on Today. */
+    var reading by mutableStateOf<String?>(null)
+        private set
+
+    fun openBottle(bottle: Bottle) { reading = bottle.id; state = state.openBottle(bottle.id) }
+    fun closeBottle() { reading = null }
+    fun removeBottle(bottle: Bottle) {
+        if (reading == bottle.id) reading = null
+        undoable("The bottle is gone.") { it.removeBottle(bottle.id) }
     }
 
     private var reminders = Reminders()

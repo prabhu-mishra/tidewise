@@ -3,6 +3,7 @@ package tidewise.app
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -18,16 +19,21 @@ import kotlinx.datetime.LocalDateTime
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assume.assumeTrue
 import tidewise.core.DayCare
+import tidewise.core.Gift
 import tidewise.core.Mood
 import tidewise.core.PlannerState
 import tidewise.core.Settings
 import tidewise.core.Sleep
+import tidewise.core.Step
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
 import tidewise.core.add
 import tidewise.core.changeCare
+import tidewise.core.openBottle
 import tidewise.core.plusDays
 import tidewise.core.readTask
+import tidewise.core.setEnergy
+import tidewise.core.throwBottle
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.writeBytes
@@ -90,9 +96,9 @@ class Gallery {
             draw("theme-${water.name.lowercase()}-${if (dark) "dark" else "light"}", model(if (dark) 50 else 80, look), 1100, 760)
         }
         val dark = Settings(theme = ThemeChoice.DARK)
-        for ((n, screen) in listOf("week", "patterns", "settings").withIndex()) for (light in listOf(false, true)) {
+        for ((n, screen) in listOf("week", "voyage", "patterns", "settings").withIndex()) for (light in listOf(false, true)) {
             draw("$screen-${if (light) "light" else "dark"}", model(60, dark.copy(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK))) { scene, _ ->
-                scene.click(1240f - listOf(238f, 162f, 78f)[n], 40f)
+                scene.click(1240f - listOf(318f, 244f, 162f, 78f)[n], 40f)
                 clock(900)
             }
         }
@@ -107,10 +113,27 @@ class Gallery {
             draw("focus-over-$end", model(100, look).apply { startFocus(openToday().first(), 25, 0) }, 1000, 760)
             clockMillis = 0
             draw("night-$end", model(60, look).apply { goodNight(LocalDateTime(2026, 12, 27, 22, 30)) }, 1000, 760)
-            draw("usual-$end", model(60, look).also { it.replaceAll((0..20).fold(it.state) { state, n -> state.changeCare(today.plusDays(-n)) { DayCare(4 + n % 3, mood = Mood.entries[n % 3], moved = 20, focused = 45) } }) }, 1240, 860) { scene, _ -> scene.click(1240f - 162f, 40f); clock(900) }
+            draw("usual-$end", model(60, look).also { it.replaceAll((0..320).fold(it.state) { state, n -> state.setEnergy(today.plusDays(-n), if (n % 11 == 4) 0 else 10 + (n * 37) % 90).changeCare(today.plusDays(-n)) { DayCare(4 + n % 3, mood = Mood.entries[n % 3], moved = 20, focused = 45) } }) }, 1240, 1420) { scene, _ -> scene.click(1240f - 162f, 40f); clock(900) }
+            for ((n, far) in listOf(3, 200, 2000).withIndex()) draw("chart-$n-$end", model(20, look).also { m ->
+                m.replaceAll(m.state.copy(sailed = far, wearing = Gift.entries.toSet().takeIf { n == 1 }?.let { setOf(Gift.STRAW_HAT, Gift.SHELLS, Gift.LANTERN) }.orEmpty() + if (n == 2) setOf(Gift.CAPTAIN, Gift.STARS, Gift.LIGHTS, Gift.BOW_TIE) else emptySet())
+                    .throwBottle("You made it through a hard month. Go outside today.", today.plusDays(-30), today, "b").throwBottle("Later", today, today.plusDays(91), "c").let { if (n == 2) it.openBottle("b") else it })
+                m.note = null
+            }, 1240, 1300) { scene, _ -> scene.click(1240f - 244f, 40f); clock(900) }
+            draw("steps-$end", model(100, look).also { m ->
+                m.replaceAll(m.state.copy(tasks = m.state.tasks.map { if (it.id == "t1") it.copy(steps = listOf(Step("Open the file", true), Step("Write the title"), Step("Add one picture"))) else it }).throwBottle("Go outside today.", today.plusDays(-30), today, "b"))
+                m.note = null
+            }, 1240, 1000)
+            draw("editor-$end", model(100, look).also { m ->
+                m.replaceAll(m.state.copy(tasks = m.state.tasks.map { if (it.id == "t0") it.copy(steps = listOf(Step("Find the address", true), Step("Pack the papers"))) else it }))
+                m.note = null
+            }, 1240, 1000) { scene, _ -> scene.click(200f, 640f); clock(900) }
             draw("care-$end", model(100, look).apply { drink(1); drink(1); drink(1); slept(Sleep.BAD); mood(Mood.EVEN); move(20) }, 1240, 700)
         }
         draw("quick-add", model(60, dark), 610, 140, { QuickAddWindow(it) {} })
+        draw("voyage-narrow", model(100, dark).also { it.replaceAll(it.state.copy(sailed = 80, wearing = setOf(Gift.FLOWER, Gift.SCARF))); it.note = null }, 520, 1500) { scene, _ -> scene.click(520f - 244f, 40f); clock(900) }
+        draw("empty-head", model(60, dark), 1240, 900) { scene, _ ->
+            scene.click(1130f, 535f); clock(900)
+        }
         draw("solid", model(15, dark.copy(glass = false)))
         draw("narrow", model(15, dark), 520, 1000)
         draw("tap-done", model(100, dark), 1240, 1000) { scene, save ->
@@ -118,6 +141,38 @@ class Gallery {
             for (at in 1..6) { clock(112); save("tap-$at") }
             clock(900)
         }
+    }
+
+    /** Writes how long each frame takes with a hundred tasks while the tide drops and most cards move. */
+    @Test
+    fun hundredTasks() {
+        assumeTrue(folder != null)
+        val lines = List(100) { "task number $it " + listOf("10 min", "30 min", "1h", "2h")[it % 4] + if (it % 3 == 0) " in the house" else "" }
+        val state = lines.foldIndexed(PlannerState(lastDay = today, settings = Settings(theme = ThemeChoice.DARK))) { i, state, line ->
+            state.add(readTask(line, today, "t$i")!!.let { if (i < 60) it else it.copy(date = today.plusDays(i % 5)) })
+        }
+        ImageComposeScene(1240, 900, Density(1f)) { App(remember { AppModel(state, today) }.also { shown = it }, computer) }.use { scene ->
+            var now = 0L
+            fun frame(): Double { val start = System.nanoTime(); scene.render(now); now += 16_000_000; return (System.nanoTime() - start) / 1e6 }
+            repeat(3) { for (energy in listOf(15, 100)) { shown!!.setEnergy(energy); repeat(60) { frame() } } }
+            shown!!.setEnergy(15)
+            val frames = List(60) { frame() }
+            val calm = List(60) { frame() }
+            folder!!.resolve("frames.txt").toFile().writeText("moving: first %.1f, usual %.1f, slowest later %.1f ms. calm: usual %.1f ms\n".format(frames[0], frames.sorted()[30], frames.drop(2).max(), calm.sorted()[30]))
+        }
+    }
+
+    private var shown: AppModel? = null
+
+    @Test
+    fun gifts() {
+        assumeTrue(folder != null)
+        ImageComposeScene(1560, 640, Density(1f)) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(Color(0xFFBFD9D6))
+                Gift.entries.forEachIndexed { i, gift -> translate(130f + 255f * (i % 6), 215f + 310f * (i / 6)) { crew(Pose.SAIL, stanceOf(Pose.SAIL, 0.9f), 1.8f, gifts = setOf(gift)) } }
+            }
+        }.use { it.render(0).encodeToData(EncodedImageFormat.PNG)!!.bytes.let(folder!!.resolve("gifts.png")::writeBytes) }
     }
 
     @Test

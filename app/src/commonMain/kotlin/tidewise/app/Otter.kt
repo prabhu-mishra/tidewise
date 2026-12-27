@@ -17,6 +17,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import tidewise.core.Gift
 
 enum class Pose { SAIL, WAVE, CHEER, DRINK, STRETCH, WORK, SLEEP }
 
@@ -60,19 +61,23 @@ fun stanceOf(pose: Pose, turn: Float): Stance {
 }
 
 /** The boat with the otter in it. The water line is at y = 0. One unit is [unit] pixels, and the hull is about 116 units wide. */
-fun DrawScope.crew(pose: Pose, stance: Stance, unit: Float, blink: Boolean = false) = scale(unit, Offset.Zero) {
+fun DrawScope.crew(pose: Pose, stance: Stance, unit: Float, blink: Boolean = false, gifts: Set<Gift> = emptySet()) = scale(unit, Offset.Zero) {
     val outline = Stroke(1.6f, join = StrokeJoin.Round)
     val sail = path(17f to -88f, 50f to -20f, -16f to -20f)
     drawPath(sail, PAPER)
     drawPath(path(17f to -88f, 50f to -20f, 17f to -20f), PAPER_SHADE)
+    sailGift(sail, gifts)
     drawPath(sail, INK, style = outline)
+    if (Gift.FLAG in gifts) flag()
 
-    translate(SEAT) { otter(pose, if (blink && stance.eyes > 0f) stance.copy(eyes = 0f) else stance) }
+    translate(SEAT) { otter(pose, if (blink && stance.eyes > 0f) stance.copy(eyes = 0f) else stance, gifts) }
 
     val hull = path(-58f to -28f, -28f to -19f, 28f to -19f, 58f to -28f, 33f to 14f, -33f to 14f)
     drawPath(hull, PAPER)
     drawPath(path(0f to -19f, 28f to -19f, 58f to -28f, 33f to 14f, 0f to 14f), PAPER_SHADE)
     drawPath(hull, INK, style = outline)
+    if (Gift.LANTERN in gifts) lantern()
+    if (Gift.LIGHTS in gifts) lights()
 
     // Paws that rest on the edge, or hold something, are in front of the hull.
     translate(SEAT) {
@@ -82,7 +87,7 @@ fun DrawScope.crew(pose: Pose, stance: Stance, unit: Float, blink: Boolean = fal
     }
 }
 
-private fun DrawScope.otter(pose: Pose, stance: Stance) = translate(0f, -stance.rise) {
+private fun DrawScope.otter(pose: Pose, stance: Stance, gifts: Set<Gift>) = translate(0f, -stance.rise) {
     rotate(stance.lean, Offset(0f, -10f)) {
         // Body, with a lighter chest
         drawRoundRect(FUR, Offset(-17f, -40f), Size(34f, 52f), CornerRadius(17f, 17f))
@@ -92,7 +97,9 @@ private fun DrawScope.otter(pose: Pose, stance: Stance) = translate(0f, -stance.
             drawLine(FUR_DARK, Offset(14f * side, -30f), hand, 8.5f, StrokeCap.Round)
             if (paw.y <= -45f) paw(hand, side)
         }
+        neckGift(gifts)
         head(stance.eyes, glasses = pose == Pose.WORK)
+        headGift(gifts)
     }
 }
 
@@ -186,7 +193,7 @@ fun DrawScope.sleepingOtter(unit: Float, turn: Float) = scale(unit, Offset.Zero)
     }
 }
 
-private fun path(vararg points: Pair<Float, Float>) = Path().apply {
+internal fun path(vararg points: Pair<Float, Float>) = Path().apply {
     points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x, y) else lineTo(x, y) }
     close()
 }

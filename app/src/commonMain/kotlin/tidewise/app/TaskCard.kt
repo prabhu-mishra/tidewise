@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -41,14 +42,15 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import tidewise.core.Task
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import tidewise.core.Step
+import tidewise.core.Task
 
-/** [waiting] marks a task from today that is only suggested for this day. A [fresh] card grows into place. */
+/** [times] is how often a repeating task was done this week. [waiting] marks a task from today that is only suggested for this day. A [fresh] card grows into place. */
 @Composable
-fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onKeep: () -> Unit, fresh: Boolean = false) {
+fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onKeep: () -> Unit, fresh: Boolean = false, onStep: (Int) -> Unit = {}, times: Int = 0) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
     val still = LocalStill.current
@@ -77,9 +79,29 @@ fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> U
                 Title(task)
                 Text(if (waiting) "from today, ${minutesLabel(task.minutes)}" else task.details(),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                if (times > 0) Text(if (times == 1) "once this week" else "$times times this week",
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
+        val next = task.steps.indexOfFirst { !it.done }
+        if (next >= 0 && !task.done) NextStep(task.steps, next) { onStep(next) }
         if (waiting) Action("Keep today", onKeep, Modifier.align(Alignment.End).padding(bottom = 4.dp), small = true)
+    }
+}
+
+/** The first open step, with its own small tick. */
+@Composable
+private fun NextStep(steps: List<Step>, next: Int, onDone: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(start = 32.dp)
+            .toggleable(false, null, touch(MaterialTheme.shapes.small), role = Role.Checkbox) { onDone() }
+            .semantics { contentDescription = "Step done: ${steps[next].text}" }.padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(13.dp)) { drawRoundRect(colors.outline, style = Stroke(1.5.dp.toPx()), cornerRadius = CornerRadius(4.dp.toPx())) }
+        Text(steps[next].text, Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text("${next.coerceAtLeast(steps.count { it.done }) + 1} of ${steps.size}", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 

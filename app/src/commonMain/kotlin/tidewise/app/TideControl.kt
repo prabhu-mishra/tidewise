@@ -70,6 +70,7 @@ fun TideControl(
     onPoke: () -> Unit, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
 ) {
     val moving = !LocalStill.current
+    val gifts = LocalGifts.current
     val colors = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
@@ -195,7 +196,7 @@ fun TideControl(
         translate(x, front.y(x) - 14.dp.toPx() * sin(PI.toFloat() * hop.value)) {
             rotate(front.tilt(x) * 1.3f - 7f * sin(FULL_TURN * hop.value), Offset.Zero) {
                 val stance = stanceOf(from, turn).to(stanceOf(pose, turn), mix.value)
-                crew(pose, stance, 0.86.dp.toPx(), blink = turn in 1.2f..1.29f || turn in 3.9f..3.99f)
+                crew(pose, stance, 0.86.dp.toPx(), blink = turn in 1.2f..1.29f || turn in 3.9f..3.99f, gifts = gifts)
             }
         }
         water(front, colors.primary)

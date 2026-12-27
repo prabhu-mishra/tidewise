@@ -66,6 +66,7 @@ fun FocusScreen(model: AppModel, computer: Computer) {
     }
 
     val colors = MaterialTheme.colorScheme
+    val gifts = LocalGifts.current
     val turn by rememberTurn()
     val part by animateFloatAsState(
         if (focus == null) 1f else focus.left(now).toFloat() / (focus.minutes * 60_000L), if (LocalStill.current) snap() else tween(300, easing = LinearEasing),
@@ -77,7 +78,7 @@ fun FocusScreen(model: AppModel, computer: Computer) {
             wave(level - 8.dp.toPx(), 9.dp.toPx(), turn + 2f, colors.primary.copy(alpha = 0.35f))
             val front = Swell(level, 8.dp.toPx(), turn, 1f, size.width)
             translate(size.width / 2, front.y(size.width / 2)) {
-                rotate(front.tilt(size.width / 2), Offset.Zero) { crew(pose, stanceOf(pose, turn), 1.35.dp.toPx(), blink = turn in 1.2f..1.29f) }
+                rotate(front.tilt(size.width / 2), Offset.Zero) { crew(pose, stanceOf(pose, turn), 1.35.dp.toPx(), blink = turn in 1.2f..1.29f, gifts = gifts) }
             }
             water(front, colors.primary)
         }

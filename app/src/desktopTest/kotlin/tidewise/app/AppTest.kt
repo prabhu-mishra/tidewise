@@ -27,12 +27,14 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.Care
 import tidewise.core.DayCare
+import tidewise.core.Gift
 import tidewise.core.Mood
 import tidewise.core.PlannerState
 import tidewise.core.Settings
 import tidewise.core.Water
 import tidewise.core.add
 import tidewise.core.careOn
+import tidewise.core.gifts
 import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.suggestions
@@ -242,5 +244,80 @@ class AppTest {
         waitForIdle()
         onNodeWithText("Drink").assertExists()
         onNodeWithText("Slept").assertDoesNotExist()
+    }
+
+    @Test
+    fun reachingAnIslandGivesTheOtterSomethingAndTakingItBackWorks() = start("slides 2h") { model ->
+        model.replaceAll(model.state.copy(sailed = 4)); model.note = null
+        waitForIdle()
+        onNodeWithContentDescription("Done: Slides").performScrollTo().performClick()
+        onNodeWithText("You reached Pebble Cove. The otter found a scarf.").assertExists()
+        assertEquals(setOf(Gift.SCARF), model.state.gifts())
+        onNodeWithText("Voyage").performScrollTo().performClick()
+        onNodeWithText("On the way to Gull Rock").assertExists()
+        onNodeWithText("A scarf").performScrollTo().performClick()
+        assertTrue(model.state.gifts().isEmpty())
+        model.toggle(model.state.tasks.single())
+        assertEquals(4, model.state.sailed)
+        onNodeWithText("On the way to Pebble Cove").assertExists()
+    }
+
+    @Test
+    fun aHeadCanBeEmptiedInOneGoAndTakenBack() = start { model ->
+        onNodeWithText("Empty your head").performScrollTo().performClick()
+        onNodeWithText("One thing on each line. Order does not matter.").performTextInput("- milk\n- dentist tue 9am\n\n- tidy")
+        onNodeWithText("Milk: today", substring = true).assertExists()
+        assertTrue(model.state.tasks.isEmpty())
+        onNodeWithText("Add 3 tasks").performScrollTo().performClick()
+        assertEquals(listOf("Milk", "Dentist", "Tidy"), model.state.tasks.map { it.title })
+        onNodeWithText("Undo").performClick()
+        assertTrue(model.state.tasks.isEmpty())
+    }
+
+    @Test
+    fun aBottleComesBackOnItsDay() = start { model ->
+        onNodeWithText("Voyage").performClick()
+        onNodeWithText("Dear me").performScrollTo().performTextInput("Well done")
+        onNodeWithText("In a week").performScrollTo().performClick()
+        onNodeWithText("Throw it in").performScrollTo().performClick()
+        onNodeWithText("At sea until Sun 3 Jan 2027.").assertExists()
+        onNodeWithText("Well done").assertDoesNotExist()
+        onNodeWithText("Today").performScrollTo().performClick()
+        onNodeWithText("A bottle washed up").assertDoesNotExist()
+        model.dayIs(today.plusDays(9))
+        waitForIdle()
+        onNodeWithText("Well done").assertDoesNotExist()
+        onNodeWithText("Open it").performScrollTo().performClick()
+        onNodeWithText("Well done").assertExists()
+        onNodeWithText("Keep it").performClick()
+        onNodeWithText("Well done").assertDoesNotExist()
+        assertEquals("Well done", model.state.bottles.single().text)
+    }
+
+    @Test
+    fun stepsAreAddedInTheEditorAndTickedOnTheCard() = start("slides 90 min") { model ->
+        onNodeWithText("Slides").performScrollTo().performClick()
+        for (step in listOf("Open the file", "Write the title")) {
+            onNodeWithText("The first small thing to do").performScrollTo().performTextInput(step)
+            if (step == "Open the file") onNodeWithText("Add step").performScrollTo().performClick()
+        }
+        // A step that was typed but not added yet is saved too.
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("1 of 2").assertExists()
+        onNodeWithContentDescription("Step done: Open the file").performScrollTo().performClick()
+        onNodeWithText("Write the title").assertExists()
+        assertEquals(listOf(true, false), model.state.tasks.single().steps.map { it.done })
+        onNodeWithContentDescription("Step done: Write the title").performScrollTo().performClick()
+        assertEquals(false, model.state.tasks.single().done)
+    }
+
+    @Test
+    fun aRepeatingTaskSaysHowOftenItWasDoneThisWeek() = start("walk every day 10 min") { model ->
+        assertTrue(onAllNodesWithText("this week", substring = true).fetchSemanticsNodes().isEmpty())
+        model.dayIs(today.plusDays(1)); model.toggle(model.state.tasks.last())
+        model.dayIs(today.plusDays(2)); model.toggle(model.state.tasks.last { !it.done })
+        model.dayIs(today.plusDays(3))
+        waitForIdle()
+        onNodeWithText("2 times this week").assertExists()
     }
 }

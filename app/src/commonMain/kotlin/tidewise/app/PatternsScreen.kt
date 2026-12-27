@@ -1,9 +1,11 @@
 package tidewise.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,12 +22,20 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import tidewise.core.Water
 import tidewise.core.careSummary
+import tidewise.core.comebacks
 import tidewise.core.patterns
+import tidewise.core.year
 
 private val LocalWater = staticCompositionLocalOf { Water.LAGOON }
 
@@ -78,9 +88,45 @@ fun PatternsScreen(model: AppModel, dark: Boolean) = CompositionLocalProvider(Lo
                 }
             }
         }
+        Year(model, dark)
+        val comebacks = remember(model.state.tasks, model.today) { model.state.comebacks(model.today) }
+        if (comebacks.isNotEmpty()) Panel("What you come back to") {
+            comebacks.take(8).forEach { Text("${it.title}: ${if (it.thisWeek > 0) "${it.thisWeek} this week, " else ""}${it.recently} in the last five weeks") }
+        }
         val usual = remember(model.state.care, model.state.energy, model.today) { model.state.careSummary(model.today) }
         if (!usual.empty) Panel("What is usual") { usual.sentences().forEach { Text(it) } }
         Text("Low days are part of the plan. They never count against you.")
+    }
+}
+
+/** One small square for each day, in the colour of its tide. */
+@Composable
+private fun Year(model: AppModel, dark: Boolean) = Panel("Your year in tides") {
+    val weeks = remember(model.state.energy, model.today) { model.state.year(model.today) }
+    val water = LocalWater.current
+    val tides = remember(water, dark) { (0..100).map { lookFor(water, it.toFloat(), dark).scheme.primary } }
+    val colors = MaterialTheme.colorScheme
+    val text = rememberTextMeasurer()
+    val small = MaterialTheme.typography.bodySmall.copy(color = colors.onSurfaceVariant)
+    val count = weeks.sumOf { week -> week.count { it.second != null } }
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "The tide of $count days in the last year" }) {
+        // A narrow window shows fewer weeks instead of tiny squares.
+        val shown = weeks.takeLast((maxWidth / 13.dp).toInt().coerceIn(8, weeks.size))
+        val step = maxWidth / shown.size
+        val square = minOf(step - 3.dp, 20.dp)
+        Canvas(Modifier.fillMaxWidth().height((square + 3.dp) * 7 + 22.dp)) {
+            val top = 22.dp.toPx()
+            shown.forEachIndexed { x, week ->
+                val left = x * step.toPx()
+                week.firstOrNull { it.first.day == 1 }?.let { (date, _) -> if (x < shown.size - 1) drawText(text, date.month(), Offset(left, 0f), small, softWrap = false) }
+                week.forEachIndexed { y, (_, value) ->
+                    val at = Offset(left, top + y * (square + 3.dp).toPx())
+                    val size = Size(square.toPx(), square.toPx())
+                    if (value == null) drawRoundRect(colors.surfaceContainerHigh, at, size, CornerRadius(4.dp.toPx()))
+                    else drawRoundRect(tides[value], at, size, CornerRadius(4.dp.toPx()))
+                }
+            }
+        }
     }
 }
 

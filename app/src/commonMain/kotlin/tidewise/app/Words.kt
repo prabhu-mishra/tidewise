@@ -7,11 +7,14 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import tidewise.core.CareSummary
 import tidewise.core.Effort
+import tidewise.core.Gift
+import tidewise.core.Island
 import tidewise.core.Level
 import tidewise.core.Mood
 import tidewise.core.Repeat
 import tidewise.core.RepeatKind
 import tidewise.core.Task
+import tidewise.core.Voyage
 import tidewise.core.Water
 import tidewise.core.minutesUntilStart
 import tidewise.core.plusDays
@@ -20,6 +23,7 @@ val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "
 private val MONTH_NAMES = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 fun LocalDate.weekday(): String = DAY_NAMES[dayOfWeek.isoDayNumber - 1]
+fun LocalDate.month(): String = MONTH_NAMES[month.number - 1]
 fun LocalDate.short(): String = "$day ${MONTH_NAMES[month.number - 1]}"
 
 fun LocalDate.label(today: LocalDate): String = when (this) {
@@ -108,4 +112,43 @@ fun Task.startLabel(now: LocalDateTime): String {
         else -> "earlier today"
     }
     return "${time!!.label()}, $soon"
+}
+
+fun Island.label(): String = when (this) {
+    Island.PEBBLE_COVE -> "Pebble Cove"
+    Island.GULL_ROCK -> "Gull Rock"
+    Island.CLOVER_ISLE -> "Clover Isle"
+    Island.LAMPLIGHT_POINT -> "Lamplight Point"
+    Island.DRIFTWOOD_BAY -> "Driftwood Bay"
+    Island.SHELL_SANDS -> "Shell Sands"
+    Island.STRIPE_HARBOUR -> "Stripe Harbour"
+    Island.PINE_HOLM -> "Pine Holm"
+    Island.SINGING_ARCH -> "Singing Arch"
+    Island.FIREFLY_KEY -> "Firefly Key"
+    Island.CAPTAINS_REST -> "Captain's Rest"
+    Island.STAR_ATOLL -> "Star Atoll"
+}
+
+fun Gift.label(): String = when (this) {
+    Gift.SCARF -> "a scarf"
+    Gift.FLAG -> "a flag"
+    Gift.FLOWER -> "a flower"
+    Gift.LANTERN -> "a lantern"
+    Gift.STRAW_HAT -> "a straw hat"
+    Gift.SHELLS -> "a shell necklace"
+    Gift.STRIPES -> "a striped sail"
+    Gift.WOOL_HAT -> "a woolly hat"
+    Gift.BOW_TIE -> "a bow tie"
+    Gift.LIGHTS -> "a string of lights"
+    Gift.CAPTAIN -> "a captain's hat"
+    Gift.STARS -> "a sail full of stars"
+}
+
+/** How far the next island is, without a number. */
+fun Voyage.line(): String = when {
+    next == null -> "You have seen every island. The sea is still yours."
+    part == 0f && found.isEmpty() -> "Finish a task and the boat sets off."
+    part < 0.34f -> "You have just set off."
+    part < 0.75f -> "You are well on your way."
+    else -> "Land is in sight."
 }

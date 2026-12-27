@@ -10,7 +10,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +23,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,10 +46,11 @@ import kotlinx.coroutines.delay
 import tidewise.core.Task
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
+import tidewise.core.gifts
 import tidewise.core.newId
 
 enum class Screen(val title: String, val key: Key) {
-    TODAY("Today", Key.One), WEEK("Week", Key.Two), PATTERNS("Patterns", Key.Three), SETTINGS("Settings", Key.Four)
+    TODAY("Today", Key.One), WEEK("Week", Key.Two), VOYAGE("Voyage", Key.Three), PATTERNS("Patterns", Key.Four), SETTINGS("Settings", Key.Five)
 }
 
 private data class Change(val from: Pair<Water, Boolean>, val to: Pair<Water, Boolean>, val part: Float)
@@ -82,7 +84,10 @@ private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: B
         model.state.energyOn(model.today).toFloat(), if (settings.reducedMotion) snap() else tween(280),
     )
     // The night always has the calm colours of low tide.
-    TideTheme(rememberLook(settings.water, dark, if (model.night == null) energy else 0f, settings.reducedMotion), settings.reducedMotion) { content(energy, dark) }
+    TideTheme(rememberLook(settings.water, dark, if (model.night == null) energy else 0f, settings.reducedMotion), settings.reducedMotion) {
+        val gifts = remember(model.state.sailed, model.state.wearing) { model.state.gifts() }
+        CompositionLocalProvider(LocalGifts provides gifts) { content(energy, dark) }
+    }
 }
 
 /** A small window with only the quick add field. */
@@ -102,6 +107,7 @@ fun QuickAddWindow(model: AppModel, onClose: () -> Unit) = Themed(model) { _, _ 
 fun App(model: AppModel, computer: Computer) {
     var screen by remember { mutableStateOf(Screen.TODAY) }
     var editing by remember { mutableStateOf<Pair<Task, Boolean>?>(null) }
+    var emptying by remember { mutableStateOf(false) }
     var addNow by remember { mutableStateOf(0) }
     val quickAdd = remember { FocusRequester() }
     LaunchedEffect(addNow) { if (addNow > 0) quickAdd.requestFocus() }
@@ -143,13 +149,15 @@ fun App(model: AppModel, computer: Computer) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(Modifier.widthIn(max = 1480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        // In a narrow window the tabs go below the name.
+                        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
                             Segments(Screen.entries.map { it to it.title }, screen, { screen = it }, role = Role.Tab)
                         }
                         when (screen) {
-                            Screen.TODAY -> TodayScreen(model, energy, quickAdd, computer::time) { editing = it to false }
+                            Screen.TODAY -> TodayScreen(model, energy, quickAdd, computer::time, { emptying = true }) { editing = it to false }
                             Screen.WEEK -> WeekScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
+                            Screen.VOYAGE -> VoyageScreen(model)
                             Screen.PATTERNS -> PatternsScreen(model, dark)
                             Screen.SETTINGS -> SettingsScreen(model, computer, dark)
                         }
@@ -170,6 +178,7 @@ fun App(model: AppModel, computer: Computer) {
                 }
             }
         }
+        if (emptying) EmptyHead(model.today, { model.addAll(it); emptying = false }) { emptying = false }
         editing?.let { (task, isNew) ->
             TaskEditor(
                 task, isNew, model.today,

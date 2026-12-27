@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import tidewise.core.Level
@@ -37,7 +38,7 @@ import tidewise.core.missed
 import tidewise.core.plusDays
 import tidewise.core.readTask
 import tidewise.core.suggestions
-import kotlin.math.roundToInt
+import tidewise.core.timesThisWeek
 
 fun inDayOrder(settling: Set<String>) = compareBy<Task>({ it.done && it.id !in settling }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
 
@@ -48,17 +49,19 @@ private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: L
 }
 
 @Composable
-fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, onOpen: (Task) -> Unit) {
+fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, now: () -> LocalDateTime, onEmpty: () -> Unit, onOpen: (Task) -> Unit) {
     val state = model.state
     val today = model.today
     val energy = state.energyOn(today)
     val moves = remember(state.tasks, state.settings, levelOf(energy), today) { state.suggestions(today) }
     val columns = remember(state.tasks, moves, today, model.settling) { columnsFor(state.tasks, moves, (0..4).map(today::plusDays), model.settling) }
 
+    val times = remember(state.tasks, today) { state.timesThisWeek(today) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Tide(model, shownEnergy, energy)
         CareRow(model, now)
-        QuickAdd(model, quickAdd)
+        Washed(model)
+        QuickAdd(model, quickAdd, onEmpty)
         val missed = state.missed(today)
         if (missed.isNotEmpty()) Missed(missed, model, onOpen)
         Board(
@@ -76,7 +79,8 @@ fun TodayScreen(model: AppModel, shownEnergy: Float, quickAdd: FocusRequester, n
             footer = { column -> if (column.date == today) TodayEnd(column.tasks, levelOf(energy)) },
             card = { column, task ->
                 TaskCard(task, waiting = task.id in moves && column.date != today,
-                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id)
+                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id,
+                    onStep = { model.toggleStep(task, it) }, times = if (task.repeat != null && column.date == today) times[task.title.lowercase()] ?: 0 else 0)
             },
         )
     }
@@ -102,7 +106,7 @@ private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraint
 }
 
 @Composable
-fun QuickAdd(model: AppModel, focus: FocusRequester, onAdded: () -> Unit = {}) {
+fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = null, onAdded: () -> Unit = {}) {
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(text, model.today) { readTask(text, model.today, "preview") }
     fun add() { if (model.addText(text)) { text = ""; onAdded() } }
@@ -119,6 +123,7 @@ fun QuickAdd(model: AppModel, focus: FocusRequester, onAdded: () -> Unit = {}) {
             )
             Action("Add", ::add, Modifier.height(48.dp), enabled = found != null, weight = Weight.STRONG)
         }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, top = 6.dp)) {
         Text(
             when {
                 text.isBlank() -> "Days, times, lengths and repeats are picked up for you."
@@ -126,8 +131,10 @@ fun QuickAdd(model: AppModel, focus: FocusRequester, onAdded: () -> Unit = {}) {
                 else -> "${found.title}: ${found.reading(model.today)}"
             },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 6.dp),
+            modifier = Modifier.weight(1f),
         )
+        if (onEmpty != null) Action("Empty your head", onEmpty, weight = Weight.QUIET, small = true)
+        }
     }
 }
 
@@ -194,7 +201,7 @@ fun WeekScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Un
             footer = { column -> Action("Add", { onAdd(column.date) }, weight = Weight.QUIET) },
             card = { column, task ->
                 TaskCard(task, waiting = task.id in moves && column.date != today,
-                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id)
+                    onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id, onStep = { model.toggleStep(task, it) })
             },
         )
     }

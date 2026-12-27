@@ -110,7 +110,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                 Action("Save a backup", computer::export)
                 Action("Open a backup", computer::import)
             }
-            Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+4 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+5 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
