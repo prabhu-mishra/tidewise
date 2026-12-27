@@ -3,6 +3,7 @@ package tidewise.app
 import kotlinx.datetime.LocalDate
 import tidewise.core.Decoded
 import tidewise.core.PlannerState
+import tidewise.core.STATE_VERSION
 import tidewise.core.decodeState
 import tidewise.core.encodeState
 import java.io.IOException
@@ -54,7 +55,9 @@ class FileStore(val folder: Path) {
             if (!source.exists()) continue
             when (val found = decodeState(source.readText())) {
                 is Decoded.Ok -> {
-                    saved = found.state.takeIf { source == file }
+                    val older = found.version < STATE_VERSION
+                    if (older) Files.copy(source, unusedName("version-${found.version}"))
+                    saved = found.state.takeIf { source == file && !older }
                     return Loaded(found.state, "Your planner file was damaged. It was set aside and the previous copy is open.".takeIf { damaged })
                 }
                 Decoded.Newer -> return Loaded(fresh, "This planner was saved by a newer Tidewise. Update the app to open it. Nothing will be saved here.", canSave = false)

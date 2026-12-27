@@ -7,7 +7,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 sealed interface Decoded {
-    data class Ok(val state: PlannerState) : Decoded
+    /** [version] is the version of the file. The state is always the current one. */
+    data class Ok(val state: PlannerState, val version: Int = STATE_VERSION) : Decoded
     data object Newer : Decoded
     data object Damaged : Decoded
 }
@@ -27,7 +28,7 @@ fun decodeState(text: String): Decoded = try {
     when {
         version > STATE_VERSION -> Decoded.Newer
         version < 1 -> Decoded.Damaged
-        else -> json.decodeFromJsonElement(PlannerState.serializer(), root).let { if (it.isSound()) Decoded.Ok(it) else Decoded.Damaged }
+        else -> json.decodeFromJsonElement(PlannerState.serializer(), root).let { if (it.isSound()) Decoded.Ok(it.copy(version = STATE_VERSION), version) else Decoded.Damaged }
     }
 } catch (_: SerializationException) {
     Decoded.Damaged
@@ -41,4 +42,4 @@ private fun PlannerState.isSound(): Boolean =
     tasks.distinctBy { it.id }.size == tasks.size &&
         tasks.all { it.id.isNotBlank() && it.title.isNotBlank() && it.minutes in MINUTES_RANGE } &&
         energy.values.all { it in 0..100 } &&
-        settings.lowBudget >= 0 && settings.mediumBudget >= 0
+        settings.lowBudget >= 0 && settings.mediumBudget >= 0 && settings.remindBefore in 0..1440

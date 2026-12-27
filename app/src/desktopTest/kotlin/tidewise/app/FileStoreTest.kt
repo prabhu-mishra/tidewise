@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import tidewise.core.PlannerState
 import tidewise.core.Task
 import tidewise.core.add
+import tidewise.core.encodeState
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.deleteExisting
@@ -79,5 +80,18 @@ class FileStoreTest {
         assertEquals(Path.of("/data/tidewise"), FileStore.defaultFolder(mapOf("XDG_DATA_HOME" to "/data")))
         assertEquals(Path.of("/else"), FileStore.defaultFolder(mapOf("XDG_DATA_HOME" to "/data", "TIDEWISE_DATA" to "/else")))
         assertTrue(FileStore.defaultFolder(emptyMap()).endsWith(Path.of(".local", "share", "tidewise")))
+    }
+
+    @Test
+    fun aVersionOneFileOpensAndACopyIsKept() {
+        val old = encodeState(two).replace("\"version\": 2", "\"version\": 1")
+        file.writeText(old)
+        val store = store()
+        assertEquals(Loaded(two), store.load(today))
+        assertTrue(store.save(two))
+        assertTrue("\"version\": 2" in file.readText())
+        assertEquals(old, folder.resolve(names().single { "version-1" in it }).readText())
+        store().load(today)
+        assertEquals(1, names().count { "version-1" in it })
     }
 }

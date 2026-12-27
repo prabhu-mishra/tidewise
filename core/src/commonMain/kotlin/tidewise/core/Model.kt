@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 1
+const val STATE_VERSION = 2
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -52,6 +52,11 @@ data class Settings(
     val reducedMotion: Boolean = false,
     val water: Water = Water.LAGOON,
     val glass: Boolean = true,
+    val reminders: Boolean = true,
+    /** Minutes before the start. */
+    val remindBefore: Int = 10,
+    /** True once the user knows that closing the window keeps Tidewise in the tray. */
+    val knowsTray: Boolean = false,
 )
 
 @Serializable
