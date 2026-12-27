@@ -9,27 +9,35 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.swipe
-import tidewise.core.Letters
-import tidewise.core.Memo
-import tidewise.core.Place
-import tidewise.core.PlannerState
-import tidewise.core.Settings
-import tidewise.core.Sleep
-import tidewise.core.TextSize
-import tidewise.core.careOn
+import androidx.compose.ui.text.TextLayoutResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import tidewise.core.Letters
+import tidewise.core.Memo
+import tidewise.core.Place
+import tidewise.core.PlannerState
+import tidewise.core.Settings
+import tidewise.core.Sleep
+import tidewise.core.Task
+import tidewise.core.TextSize
+import tidewise.core.careOn
 
 /** What is different where a finger points. */
 @OptIn(ExperimentalTestApi::class)
@@ -153,5 +161,35 @@ class PhoneTest : AppTesting() {
     fun wordsFitTheDevice() = show(screen = Screen.SETTINGS) {
         onNodeWithText("Everything stays on this device", substring = true).assertExists()
         for (word in listOf("Ctrl", "tray", "computer")) onNodeWithText(word, substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aDateIsNeverCutOffInTheSheet() {
+        for (width in listOf(360, 411)) for (letters in Letters.entries) for (size in TextSize.entries) show(everything.copy(letters = letters, textSize = size), width) { model ->
+            runOnIdle { model.add(Task("a", "Call mum", LocalDate(2026, 12, 28), LocalTime(12, 24))) }
+            onNodeWithText("Call mum").performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+            for (name in listOf("Day", "Time", "Minutes")) {
+                val field = onNodeWithContentDescription(name)
+                val lines = mutableListOf<TextLayoutResult>()
+                runOnIdle { field.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(lines) }
+                assertTrue(lines.single().size.width <= field.fetchSemanticsNode().size.width - 36, "$name $width $letters $size: ${lines.single().size.width} in ${field.fetchSemanticsNode().size.width}")
+            }
+        }
+    }
+
+    @Test
+    fun openingATaskLeavesTheKeyboardAway() = show { model ->
+        runOnIdle { model.add(Task("a", "Call mum", today)) }
+        onNodeWithText("Call mum").performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        onNodeWithContentDescription("What").assertIsNotFocused()
+    }
+
+    @Test
+    fun aNewTaskCanBeTypedAtOnce() = show(screen = Screen.CALENDAR) {
+        onNodeWithText("Add a task").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        onNodeWithContentDescription("What").assertIsFocused()
     }
 }

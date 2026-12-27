@@ -23,6 +23,9 @@ import kotlin.time.TimeSource
 
 /** Milliseconds between two steps of calm water. */
 const val CALM = 60L
+
+/** On a battery. Calm waves are so slow that this still moves them by about one pixel at a time. */
+const val CALM_ON_BATTERY = 100L
 const val FULL_TURN = 2 * PI.toFloat()
 
 /** Goes round from 0 to a full turn while the window is in use. Slow water needs few frames, so it rests between them. */
@@ -30,11 +33,12 @@ const val FULL_TURN = 2 * PI.toFloat()
 fun rememberTurn(speed: Float = 0.7f, restMillis: Long = CALM): FloatState {
     val turn = remember { mutableFloatStateOf(0.6f) }
     val flowing = !LocalStill.current && LocalWindowInfo.current.isWindowFocused
+    val rest = if (LocalTouch.current) maxOf(restMillis, CALM_ON_BATTERY) else restMillis
     LaunchedEffect(flowing) {
         var last = TimeSource.Monotonic.markNow()
         while (flowing) {
             // Waiting for a frame here would draw everything twice for each step.
-            delay(restMillis)
+            delay(rest)
             turn.floatValue = (turn.floatValue + last.seconds() * speed) % FULL_TURN
             last = TimeSource.Monotonic.markNow()
         }

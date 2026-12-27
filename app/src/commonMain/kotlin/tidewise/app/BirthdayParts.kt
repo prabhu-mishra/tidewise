@@ -9,7 +9,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +48,7 @@ fun BirthdaySheet(birthday: Birthday, model: AppModel, isNew: Boolean, onClose: 
     val year = yearText.toIntOrNull()
     val yearIsFine = yearText.isBlank() || year in 1900..model.today.year
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartTyping(first, isNew)
     Text(if (isNew) "New birthday" else "Change this birthday", style = MaterialTheme.typography.headlineMedium)
     Field(name, { name = it }, name = "Who", hint = "A name", inner = Modifier.focusRequester(first))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

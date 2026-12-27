@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +80,7 @@ fun MedicineSheet(medicine: Medicine, model: AppModel, isNew: Boolean, onClose: 
     var days by remember { mutableStateOf(medicine.days) }
     val times = readTimes(at, model.today)
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartTyping(first, isNew)
     Text(if (isNew) "New medicine" else "Change this medicine", style = MaterialTheme.typography.headlineMedium)
     Field(title, { title = it }, name = "What", hint = "Its name", inner = Modifier.focusRequester(first))
     Field(dose, { dose = it }, name = "How much", hint = "As it was told to you", help = "In your own words. You can leave it empty.")

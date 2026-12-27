@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -174,7 +173,7 @@ fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: () -> Uni
     val time = readTime(at, model.today)
     val ready = title.isNotBlank() && (at.isBlank() || time != null)
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartTyping(first, isNew)
     Text(if (isNew) "New habit" else "Change this habit", style = MaterialTheme.typography.headlineMedium)
     Field(title, { title = it }, name = "What", hint = "Read a chapter", inner = Modifier.focusRequester(first))
     Field(small, { small = it }, name = "On a low day", hint = "One page", help = "A small version that counts just the same. You can leave it empty.")
@@ -394,7 +393,7 @@ private fun TrackerSheet(tracker: Tracker, model: AppModel, isNew: Boolean, onCl
     var kind by remember { mutableStateOf(tracker.kind) }
     var sign by remember { mutableStateOf(tracker.sign) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartTyping(first, isNew)
     Text(if (isNew) "New tracker" else "Change this tracker", style = MaterialTheme.typography.headlineMedium)
     Field(title, { title = it }, name = "What", hint = "Coffee", inner = Modifier.focusRequester(first))
     if (isNew) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

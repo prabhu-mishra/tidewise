@@ -11,10 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +40,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -49,11 +54,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -71,9 +80,6 @@ import tidewise.core.readTask
 import tidewise.core.stillOpen
 import tidewise.core.suggestions
 import tidewise.core.timesThisWeek
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 fun inDayOrder(settling: Set<String>) = compareBy<Task>({ it.done && it.id !in settling }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
 
@@ -297,9 +303,14 @@ fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = nu
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(text, model.today) { readTask(text, model.today, "preview") }
     fun add() { if (model.addText(text)) { text = ""; onAdded() } }
-    Column(if (bare) Modifier else Modifier.material(Part.PANEL).padding(16.dp)) {
+    // The line below says what was understood, so it must not hide behind a keyboard.
+    val whole = remember { BringIntoViewRequester() }
+    var typing by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(typing, keyboard, text.isEmpty()) { if (typing && keyboard > 0) { delay(120); whole.bringIntoView() } }
+    Column(Modifier.bringIntoViewRequester(whole).onFocusChanged { typing = it.hasFocus }.then(if (bare) Modifier.padding(bottom = 4.dp) else Modifier.material(Part.PANEL).padding(16.dp))) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(text, { text = it }, Modifier.weight(1f), hint = "What's on your mind? Try: dentist tue 9am", onDone = ::add, inner = Modifier.focusRequester(focus))
+            Field(text, { text = it }, Modifier.weight(1f), hint = if (LocalTouch.current) "Try: dentist tue 9am" else "What's on your mind? Try: dentist tue 9am", onDone = ::add, inner = Modifier.focusRequester(focus))
             Action("Add", ::add, Modifier.height(FIELD), enabled = found != null, weight = Weight.STRONG)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, top = 6.dp)) {

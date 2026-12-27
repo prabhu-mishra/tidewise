@@ -126,12 +126,13 @@ fun TideControl(
         strike(Pose.SAIL)
     }
     val flowing = moving && LocalWindowInfo.current.isWindowFocused
+    val calm = if (LocalTouch.current) CALM_ON_BATTERY else CALM
     LaunchedEffect(flowing) {
         var last = TimeSource.Monotonic.markNow()
         var before = level
         while (flowing) {
             // Calm water needs few frames. Moving water gets all of them.
-            if (slosh < 0.02f && before == level && pose == Pose.SAIL) delay(CALM) else withFrameNanos { }
+            if (slosh < 0.02f && before == level && pose == Pose.SAIL) delay(calm) else withFrameNanos { }
             val seconds = last.seconds()
             last = TimeSource.Monotonic.markNow()
             slosh = (slosh * exp(-1.7f * seconds) + abs(level - before) * 0.03f).coerceAtMost(1f)
@@ -188,7 +189,8 @@ fun TideControl(
                         if (onCrew(down.position) && waitForUpOrCancellation() != null) poke()
                         return@awaitEachGesture
                     }
-                    focus.requestFocus()
+                    // The ring around the buoy is for keys.
+                    if (down.type != PointerType.Touch) focus.requestFocus()
                     if (onCrew(down.position)) {
                         // A click greets the otter. Dragging from there still moves the tide.
                         val dragged = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }

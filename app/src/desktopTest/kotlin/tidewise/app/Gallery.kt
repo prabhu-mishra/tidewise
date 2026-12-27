@@ -605,6 +605,30 @@ class Gallery {
         }
     }
 
+    /** The phone: each screen, each design, the largest letters, and cards before, during and after a change of the tide. */
+    @Test
+    fun phone() {
+        assumeTrue(folder != null)
+        val phone = object : Computer by computer { override val touch = true }
+        onWindowThread {
+            val light = Settings(theme = ThemeChoice.LIGHT)
+            fun show(name: String, look: Settings, screen: Screen, width: Int = 411, height: Int = 914, steps: (ImageComposeScene, (String) -> Unit) -> Unit = { _, _ -> }) =
+                draw("phone-$name", notes(home(100, look)), width, height, { App(it, phone, screen) }, steps)
+            for (screen in Screen.entries) show("light-${screen.ordinal}", light, screen)
+            for (screen in Screen.entries) show("huge-${screen.ordinal}", light.copy(textSize = TextSize.HUGE, design = Design.CLAY), screen, 360, 800)
+            show("paper", light.copy(design = Design.PAPER), Screen.TODAY)
+            show("tablet", light, Screen.TODAY, 720, 1152)
+            for ((name, look) in listOf("glass" to light, "huge" to light.copy(textSize = TextSize.HUGE))) {
+                val model = notes(home(100, look))
+                draw("phone-tide-$name-end", model, 411, 2000, { App(it, phone, Screen.TODAY) }) { _, save ->
+                    save("phone-tide-$name-0")
+                    model.setEnergy(20); clock(250); save("phone-tide-$name-1"); clock(2500); save("phone-tide-$name-2")
+                    model.setEnergy(100); clock(300); save("phone-tide-$name-3"); clock(2500)
+                }
+            }
+        }
+    }
+
     /** Looking back and searching, in every design. */
     @Test
     fun lookingAndSearching() {

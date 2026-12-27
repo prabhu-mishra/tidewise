@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -165,7 +164,7 @@ fun BillSheet(bill: Bill, model: AppModel, isNew: Boolean, onClose: () -> Unit) 
     val paise = readAmount(amount)
     val due = readDate(dueText, model.today)
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartTyping(first, isNew)
     Text(if (isNew) "New bill" else "Change this bill", style = MaterialTheme.typography.headlineMedium)
     Field(title, { title = it }, name = "What", hint = "Rent", inner = Modifier.focusRequester(first))
     AmountAndDay(amount, { amount = it }, paise, "Due", dueText, { dueText = it }, due, model.today)

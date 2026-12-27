@@ -11,6 +11,8 @@ The same Tidewise on phones and tablets with Android 8 or newer. It has every sc
 | Turning the device | Nothing that was typed or opened is lost |
 | The keyboard opens | The box being typed in stays in view |
 | Buttons and choices | At least 40 high, so a finger finds them |
+| Opening a task, a bill or a note | The keyboard stays away until a box is tapped. For something new it comes at once |
+| Calm water | Ten pictures a second, which is enough for it and easy on the battery |
 
 ## Touching the sea
 

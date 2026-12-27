@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,9 +36,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
@@ -78,7 +81,6 @@ fun TaskEditor(task: Task, isNew: Boolean, today: LocalDate, onSave: (Task) -> U
     val ready = title.isNotBlank() && date != null && timeIsFine && minutes != null
 
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
 
     fun addStep() { if (stepText.isNotBlank()) { steps = steps + Step(stepText.trim()); stepText = "" } }
 
@@ -95,18 +97,27 @@ fun TaskEditor(task: Task, isNew: Boolean, today: LocalDate, onSave: (Task) -> U
     }
 
     Sheet(onClose) {
+        StartTyping(first, isNew)
         Text(if (isNew) "New task" else "Change it", style = MaterialTheme.typography.headlineMedium)
         Field(title, { title = it }, name = "What", inner = Modifier.focusRequester(first))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(dateText, { dateText = it }, Modifier.weight(1.3f), name = "Day", wrong = date == null, help = date?.label(today) ?: "Try fri or jan 5")
+        val day = @Composable { modifier: Modifier -> Field(dateText, { dateText = it }, modifier, name = "Day", wrong = date == null, help = date?.label(today) ?: "Try fri or jan 5") }
+        val start = @Composable { modifier: Modifier ->
             Field(timeText, {
                 val before = readTime(timeText, today)
                 timeText = it
                 val now = readTime(it, today)
                 if (before == null && now != null) fixed = true
                 if (it.isBlank()) fixed = false
-            }, Modifier.weight(1f), name = "Time", wrong = !timeIsFine, help = if (timeIsFine) "Optional" else "Try 3pm or 15:00")
-            Field(minutesText, { minutesText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), name = "Minutes", wrong = minutes == null, help = "5 to 600")
+            }, modifier, name = "Time", wrong = !timeIsFine, help = if (timeIsFine) "Optional" else "Try 3pm or 15:00")
+        }
+        val length = @Composable { modifier: Modifier -> Field(minutesText, { minutesText = it.filter(Char::isDigit).take(3) }, modifier, name = "Minutes", wrong = minutes == null, help = "5 to 600") }
+        BoxWithConstraints {
+            // A date needs its room, so on a phone it has a line of its own.
+            if (maxWidth >= 380.dp * LocalDensity.current.fontScale) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { day(Modifier.weight(1.3f)); start(Modifier.weight(1f)); length(Modifier.weight(1f)) }
+            else Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                day(Modifier)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { start(Modifier.weight(1f)); length(Modifier.weight(1f)) }
+            }
         }
         Choice("Effort") {
             Effort.entries.forEach { Pill(it.label(), effort == it, { effort = it }) }
@@ -163,15 +174,23 @@ fun TaskEditor(task: Task, isNew: Boolean, today: LocalDate, onSave: (Task) -> U
     }
 }
 
+/** The keyboard of a phone hides half of what was opened, so there it only comes by itself for something new. */
+@Composable
+internal fun StartTyping(first: FocusRequester, isNew: Boolean) {
+    val touch = LocalTouch.current
+    LaunchedEffect(Unit) { if (isNew || !touch) first.requestFocus() }
+}
+
 /** A window over the planner. It is solid, so that everything in it is easy to read. */
 @Composable
-fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onDismissRequest = onClose) {
+fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = !LocalTouch.current)) {
     val shape = MaterialTheme.shapes.extraLarge
     val edge = LocalSea.current.edge
+    val touch = LocalTouch.current
     Surface(
-        Modifier.onPreviewKeyEvent { event -> (event.key == Key.Escape && event.type == KeyEventType.KeyDown).also { if (it) onClose() } }.widthIn(max = 560.dp).border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.25f))), shape),
+        (if (touch) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier).onPreviewKeyEvent { event -> (event.key == Key.Escape && event.type == KeyEventType.KeyDown).also { if (it) onClose() } }.widthIn(max = 560.dp).border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.25f))), shape),
         shape = shape, color = MaterialTheme.colorScheme.surfaceContainer,
-    ) { Column(Modifier.verticalScroll(rememberScrollState()).padding(28.dp), Arrangement.spacedBy(14.dp), content = content) }
+    ) { Column(Modifier.verticalScroll(rememberScrollState()).padding(if (touch) 22.dp else 28.dp), Arrangement.spacedBy(14.dp), content = content) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

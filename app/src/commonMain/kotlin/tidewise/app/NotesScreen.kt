@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -116,7 +115,7 @@ private fun Page(model: AppModel, memo: Memo, now: () -> LocalDateTime, onBack: 
     // Undo can change the words from outside.
     if (value.text != memo.text) value = TextFieldValue(memo.text, TextRange(memo.text.length))
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    StartTyping(focus, memo.text.isEmpty())
     // Not from the interactions: those miss a box that has the focus from the start.
     var focused by remember { mutableStateOf(false) }
     val line = lineAt(value.text, value.selection.start)
