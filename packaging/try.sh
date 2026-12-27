@@ -8,7 +8,8 @@ status=0
 dbus-daemon --session --nofork --address="unix:path=$work/bus" &
 bus=$!
 trap 'kill "$bus" 2>/dev/null; rm -rf "$work"' EXIT
-export DBUS_SESSION_BUS_ADDRESS="unix:path=$work/bus" TIDEWISE_DATA="$work/data"
+# There is no graphics card on a build server.
+export SKIKO_RENDER_API=SOFTWARE DBUS_SESSION_BUS_ADDRESS="unix:path=$work/bus" TIDEWISE_DATA="$work/data"
 timeout 25 xvfb-run -a "$app" > "$work/log" 2>&1 || status=$?
 cat "$work/log"
 # 124 means it was still open when the time was up, as it should be.
