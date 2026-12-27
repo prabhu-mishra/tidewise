@@ -1,0 +1,43 @@
+package tidewise.core
+
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+sealed interface Decoded {
+    data class Ok(val state: PlannerState) : Decoded
+    data object Newer : Decoded
+    data object Damaged : Decoded
+}
+
+private val json = Json {
+    prettyPrint = true
+    encodeDefaults = true
+    ignoreUnknownKeys = true
+}
+
+fun encodeState(state: PlannerState): String = json.encodeToString(PlannerState.serializer(), state)
+
+fun decodeState(text: String): Decoded = try {
+    val root = json.parseToJsonElement(text).jsonObject
+    val version = root.getValue("version").jsonPrimitive.int
+    when {
+        version > STATE_VERSION -> Decoded.Newer
+        version < 1 -> Decoded.Damaged
+        else -> json.decodeFromJsonElement(PlannerState.serializer(), root).let { if (it.isSound()) Decoded.Ok(it) else Decoded.Damaged }
+    }
+} catch (_: SerializationException) {
+    Decoded.Damaged
+} catch (_: IllegalArgumentException) {
+    Decoded.Damaged
+} catch (_: NoSuchElementException) {
+    Decoded.Damaged
+}
+
+private fun PlannerState.isSound(): Boolean =
+    tasks.distinctBy { it.id }.size == tasks.size &&
+        tasks.all { it.id.isNotBlank() && it.title.isNotBlank() && it.minutes in MINUTES_RANGE } &&
+        energy.values.all { it in 0..100 } &&
+        settings.lowBudget >= 0 && settings.mediumBudget >= 0
