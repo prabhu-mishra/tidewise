@@ -22,6 +22,7 @@ jobs:
         run: grep -q "packageVersion = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts
       - run: ./gradlew allTests --console=plain
       - run: packaging/bundle.sh
+      - run: packaging/try.sh
       - uses: actions/upload-artifact@v4
         with:
           name: tidewise-linux-x64

@@ -9,6 +9,7 @@ app="$opt/tidewise"
 command="$HOME/.local/bin/tidewise"
 share="${XDG_DATA_HOME:-$HOME/.local/share}"
 entry="$share/applications/tidewise.desktop"
+autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/tidewise.desktop"
 icon="$share/icons/hicolor/scalable/apps/tidewise.svg"
 
 say() { printf '%s\n' "$*"; }
@@ -24,7 +25,15 @@ refresh_menu() {
 
 uninstall() {
     if is_our_command; then rm -f "$command"; fi
-    if is_our_app; then rm -rf "$app"; rm -f "$entry" "$icon"; refresh_menu; say "Tidewise was removed."; else say "Tidewise is not installed."; fi
+    if is_our_app; then
+        rm -rf "$app"
+        rm -f "$entry" "$icon"
+        if grep -qsF "Exec=\"$app/" "$autostart"; then rm -f "$autostart"; fi
+        refresh_menu
+        say "Tidewise was removed."
+    else
+        say "Tidewise is not installed."
+    fi
     if [ -d "$share/tidewise" ]; then say "Your tasks are still in $share/tidewise"; fi
 }
 
