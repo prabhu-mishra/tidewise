@@ -10,11 +10,13 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 
 ## What it does
 
-- Rearranges your day as you drag the tide, and never loses a task
+- Shows your days as layers of water. Lower the tide and tasks sink to a later day, raise it and they float back. No task is ever lost
 - Keeps timed tasks where they are, so appointments stay put
 - Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
 - Gives you a sea otter for company. It drinks when you drink, works while you focus and sleeps when you say good night
-- Notices water, sleep, mood and movement without targets or streaks. Each part can be hidden
+- Notices water, sleep, mood and movement without targets or streaks. Dip a shell to drink, or pull the kelp over the otter to say how you slept
+- Breathes with you for a minute, while the sea rises and falls
+- Has a sky that follows your clock, from sunrise to stars
 - Sails the two of you to new islands as you finish things. Small tasks go further on low days, and a day off never costs anything
 - Holds small steps inside a task, takes a whole list at once, and carries messages to your later self
 - Reminds you before timed tasks, with Done and In 10 minutes on the notification
