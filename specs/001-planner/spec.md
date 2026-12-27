@@ -26,7 +26,7 @@ Energy is 0 to 100 for each day. A day with no entry counts as 100.
 |---|---|
 | Energy 100 → 15 → 100 | Every task is back where it began |
 | "Doctor 3pm" at energy 5 | Stays today |
-| "Keep today" on a flexible task at energy 5 | Stays today |
+| "Float it back" on a flexible task at energy 5 | Stays today |
 
 ## End of the day
 
@@ -79,7 +79,7 @@ Daily, chosen weekdays, or monthly.
 - Undoing "done" removes the next occurrence if it is untouched. If it was changed, both are kept and only the newer one repeats.
 - "Skip" moves the task to its next date without marking it done.
 
-## Patterns
+## Logbook
 
 - Shows energy for the last five weeks and the average for each weekday.
 - Names a lowest weekday only after 7 days of entries, and only if the highest and lowest averages differ by at least 8.

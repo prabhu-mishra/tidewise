@@ -74,14 +74,14 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             Option("Reduce motion", "Stops the water, the rings and the gliding cards.", settings.reducedMotion) { on -> model.settings { it.copy(reducedMotion = on) } }
         }
         Panel("How much fits in a day") {
-            Budget("Half tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
+            Budget("Mid tide", settings.mediumBudget) { value -> model.settings { it.copy(mediumBudget = value) } }
             Budget("Low tide", settings.lowBudget) { value -> model.settings { it.copy(lowBudget = value) } }
             Text("Appointments always stay, even when they go over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Panel("On your day") {
             listOf(
                 Triple(Care.WATER, "Water", "Count cups. The otter drinks with you."), Triple(Care.SLEEP, "Sleep", "Offers a tide that suits the night you had."),
-                Triple(Care.MOOD, "Mood", "Shown next to your energy in Patterns."), Triple(Care.MOVEMENT, "Movement", "Minutes walked, stretched or trained."),
+                Triple(Care.MOOD, "Mood", "Shown next to your energy in Logbook."), Triple(Care.MOVEMENT, "Movement", "Minutes walked, stretched or trained."),
             ).forEach { (care, name, help) ->
                 Option(name, help, care in settings.care) { on -> model.settings { it.copy(care = if (on) it.care + care else it.care - care) } }
             }

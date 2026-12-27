@@ -66,7 +66,7 @@ fun CareRow(model: AppModel, now: () -> LocalDateTime) = Column(Modifier.fillMax
             Text(
                 when (day.sleep) {
                     Sleep.BAD -> "That was a rough night. Take it easy with a lower tide?"
-                    Sleep.OKAY -> "Would half a tide suit today?"
+                    Sleep.OKAY -> "Would a middle tide suit today?"
                     else -> "You slept well. Raise the tide?"
                 },
                 Modifier.weight(1f, fill = false),

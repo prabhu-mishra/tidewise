@@ -28,6 +28,9 @@ kotlin {
     }
 }
 
+// Each test class gets its own process, so they can run side by side.
+tasks.withType<Test>().configureEach { maxParallelForks = 3 }
+
 compose.desktop {
     application {
         mainClass = "tidewise.app.MainKt"

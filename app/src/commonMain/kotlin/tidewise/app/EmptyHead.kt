@@ -29,7 +29,7 @@ fun EmptyHead(today: LocalDate, onAdd: (List<Task>) -> Unit, onClose: () -> Unit
     val tasks = remember(text, today) { readTasks(text, today) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
-    Text("Empty your head", style = MaterialTheme.typography.headlineMedium)
+    Text("Add a whole list", style = MaterialTheme.typography.headlineMedium)
     OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().height(190.dp).focusRequester(first), shape = MaterialTheme.shapes.medium, placeholder = { Text("One thing on each line. Order does not matter.") })
     tasks.forEach { task ->
         Text("${task.title}: ${task.reading(today)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

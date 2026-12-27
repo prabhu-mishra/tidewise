@@ -29,7 +29,7 @@ private class Palette(val base: Color, val low: Color, val middle: Color, val hi
 private fun palette(base: Long, low: Long, middle: Long, high: Long) = Palette(Color(base), Color(low), Color(middle), Color(high))
 
 private fun paletteOf(water: Water, dark: Boolean): Palette = when (water) {
-    Water.LAGOON -> if (dark) palette(0xFF11191C, 0xFFB9A8FF, 0xFFFFA184, 0xFF63D2C6) else palette(0xFFF0F6F6, 0xFF6048AE, 0xFFA83C25, 0xFF07645F)
+    Water.LAGOON -> if (dark) palette(0xFF11191C, 0xFFB9A8FF, 0xFFF4D06F, 0xFF63D2C6) else palette(0xFFF0F6F6, 0xFF6048AE, 0xFF735400, 0xFF07645F)
     Water.KELP -> if (dark) palette(0xFF141A12, 0xFFC6B6DE, 0xFFF0B95C, 0xFFA5D272) else palette(0xFFF3F6EC, 0xFF624F78, 0xFF7C5000, 0xFF35611A)
     Water.SALT -> if (dark) palette(0xFF1D151A, 0xFFC1B8EA, 0xFFFFB38D, 0xFFFFA1C1) else palette(0xFFFBF2F5, 0xFF5E5385, 0xFF984322, 0xFF9C2A5A)
     Water.GLOW -> if (dark) palette(0xFF0C1324, 0xFFABA9FF, 0xFF61CBEA, 0xFF7DB1FF) else palette(0xFFEFF4FC, 0xFF4346A8, 0xFF185F7F, 0xFF0A56B0)
@@ -63,7 +63,7 @@ fun lookFor(water: Water, energy: Float, dark: Boolean): Look {
                 outline = Color(0xFF8A979A), outlineVariant = lifted(0.17f),
             ),
             SeaColors(
-                sky = lerp(colors.base, colors.high, 0.07f), sea = lerp(colors.base, accent, 0.30f), sun = lerp(colors.base, colors.middle, 0.38f),
+                sky = lerp(colors.base, colors.high, 0.07f), sea = lerp(colors.base, accent, 0.30f), sun = lerp(colors.base, colors.middle, 0.35f),
                 tint = lifted(0.045f).copy(alpha = 0.60f), edge = Color.White.copy(alpha = 0.26f), card = Color.White.copy(alpha = 0.075f),
             ),
         )

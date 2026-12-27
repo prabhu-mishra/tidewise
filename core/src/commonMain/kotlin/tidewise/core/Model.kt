@@ -33,7 +33,7 @@ data class Task(
     val fixed: Boolean = time != null,
     val done: Boolean = false,
     val doneOn: LocalDate? = null,
-    /** The day the user chose "Keep today". */
+    /** The day the user chose "Float it back". */
     val pinnedOn: LocalDate? = null,
     val repeat: Repeat? = null,
     /** The date the repeat rule gave this occurrence, even if it was moved since. */

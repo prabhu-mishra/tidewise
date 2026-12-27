@@ -5,12 +5,12 @@
 - [x] End of the day
 - [x] Quick add
 - [x] Repeats
-- [x] Patterns
+- [x] Logbook
 - [x] Saving and backups
 - [x] Theme and tide control
 - [x] Today screen
 - [x] Task editing
-- [x] Week, Patterns and Settings screens
+- [x] Week, Logbook and Settings screens
 - [x] App icon
 - [x] Install from GitHub on Linux with one script
 
@@ -38,8 +38,17 @@
 
 - [x] Twelve islands and what the otter finds there
 - [x] Small steps
-- [x] Empty your head
+- [x] Adding a whole list
 - [x] Message in a bottle
 - [x] Times this week, and the year in tides
+
+## A look of our own (spec 007)
+
+- [x] Our own words, and yellow for mid tide
+- [ ] Letters
+- [ ] The sea on top, and days as layers
+- [ ] A sky that follows the clock
+- [ ] Shell, kelp blanket and breathing
+- [ ] The desktop's own reduce motion setting
 
 Later: `.deb`, `.rpm` and AUR packages, then other systems.

@@ -29,7 +29,7 @@ One row on Today. Each part can be hidden in Settings. Nothing has a target, and
 
 - After a bad, okay or good night, a tide of 30, 60 or 90 is offered. It changes only when accepted, and is not offered when the tide is already at that level.
 - Pressing the chosen answer again clears it.
-- Patterns shows what is usual, in plain words, once there are 7 days.
+- Logbook shows what is usual, in plain words, once there are 7 days.
 
 ## Focus
 

@@ -20,7 +20,7 @@ Finished tasks sail the otter from island to island. There are twelve, and each 
 
 A task can have steps. The card shows the next one with its own tick, so on a low day one step can be enough. Finishing every step does not finish the task by itself. A repeating task starts again with open steps.
 
-## Empty your head
+## A whole list
 
 Write many lines at once. Each line is read like quick add, and list marks such as `-`, `*`, `1.` and `[ ]` are left out. What was understood is shown before anything is saved. Adding them can be undone in one go.
 
@@ -31,7 +31,7 @@ Write something to yourself and choose a day. Until then only the day is shown, 
 ## Looking back
 
 - A repeating task says how often it was done this week: "3 times this week". Nothing is said about days without it.
-- Patterns has the last year, one small square for each day in the colour of its tide. Days without a tide stay empty.
+- Logbook has the last year, one small square for each day in the colour of its tide. Days without a tide stay empty.
 
 ## Saving
 

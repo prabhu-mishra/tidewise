@@ -77,7 +77,7 @@ fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> U
             Tick(task, onToggle)
             Column(Modifier.padding(top = 5.dp, bottom = 5.dp).weight(1f)) {
                 Title(task)
-                Text(if (waiting) "from today, ${minutesLabel(task.minutes)}" else task.details(),
+                Text(if (waiting) "sank from today, ${minutesLabel(task.minutes)}" else task.details(),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 if (times > 0) Text(if (times == 1) "once this week" else "$times times this week",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -85,7 +85,7 @@ fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> U
         }
         val next = task.steps.indexOfFirst { !it.done }
         if (next >= 0 && !task.done) NextStep(task.steps, next) { onStep(next) }
-        if (waiting) Action("Keep today", onKeep, Modifier.align(Alignment.End).padding(bottom = 4.dp), small = true)
+        if (waiting) Action("Float it back", onKeep, Modifier.align(Alignment.End).padding(bottom = 4.dp), small = true)
     }
 }
 

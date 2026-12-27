@@ -78,9 +78,9 @@ fun Task.reading(today: LocalDate): String = listOfNotNull(
 ).joinToString(", ")
 
 fun Level.line(): String = when (this) {
-    Level.HIGH -> "High tide. Room for everything."
-    Level.MEDIUM -> "Half tide. What matters stays."
-    Level.LOW -> "Low tide. A little is plenty."
+    Level.HIGH -> "High tide. Plenty of water under the boat."
+    Level.MEDIUM -> "Mid tide. The heavy things can sink for now."
+    Level.LOW -> "Low tide. One small thing is enough."
 }
 
 /** What is usual, as sentences. Only says what there is enough of. */

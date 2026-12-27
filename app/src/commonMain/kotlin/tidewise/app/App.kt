@@ -50,7 +50,7 @@ import tidewise.core.gifts
 import tidewise.core.newId
 
 enum class Screen(val title: String, val key: Key) {
-    TODAY("Today", Key.One), WEEK("Week", Key.Two), VOYAGE("Voyage", Key.Three), PATTERNS("Patterns", Key.Four), SETTINGS("Settings", Key.Five)
+    TODAY("Today", Key.One), WEEK("Week", Key.Two), VOYAGE("Voyage", Key.Three), LOGBOOK("Logbook", Key.Four), SETTINGS("Settings", Key.Five)
 }
 
 private data class Change(val from: Pair<Water, Boolean>, val to: Pair<Water, Boolean>, val part: Float)
@@ -158,7 +158,7 @@ fun App(model: AppModel, computer: Computer) {
                             Screen.TODAY -> TodayScreen(model, energy, quickAdd, computer::time, { emptying = true }) { editing = it to false }
                             Screen.WEEK -> WeekScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                             Screen.VOYAGE -> VoyageScreen(model)
-                            Screen.PATTERNS -> PatternsScreen(model, dark)
+                            Screen.LOGBOOK -> PatternsScreen(model, dark)
                             Screen.SETTINGS -> SettingsScreen(model, computer, dark)
                         }
                     }

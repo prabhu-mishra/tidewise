@@ -91,8 +91,8 @@ private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraint
     val words: @Composable ColumnScope.() -> Unit = {
         Text("${shown.roundToInt()}%", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
         Text(levelOf(energy).line(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.heightIn(min = 48.dp))
-        Segments(listOf(Level.LOW to "Low", Level.MEDIUM to "Half", Level.HIGH to "High"), levelOf(energy), { level ->
-            model.setEnergy(when (level) { Level.LOW -> 15; Level.MEDIUM -> 50; Level.HIGH -> 100 })
+        Segments(listOf(Level.LOW to "Low tide", Level.MEDIUM to "Mid tide", Level.HIGH to "High tide"), levelOf(energy), { level ->
+            model.setEnergy(when (level) { Level.LOW -> 20; Level.MEDIUM -> 55; Level.HIGH -> 90 })
         })
     }
     val pool: @Composable (Modifier) -> Unit = { TideControl(shown, energy, model.finished, model.added, model.gesture, { model.act(Pose.WAVE) }, model::setEnergy, it.height(230.dp)) }
@@ -133,7 +133,7 @@ fun QuickAdd(model: AppModel, focus: FocusRequester, onEmpty: (() -> Unit)? = nu
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        if (onEmpty != null) Action("Empty your head", onEmpty, weight = Weight.QUIET, small = true)
+        if (onEmpty != null) Action("Add a whole list", onEmpty, weight = Weight.QUIET, small = true)
         }
     }
 }
