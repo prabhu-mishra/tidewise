@@ -17,6 +17,9 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
 - Gives you a sea otter for company. It drinks when you drink, works while you focus and sleeps when you say good night
 - Has a My day screen for habits, a morning and an evening routine, workouts, trackers and what is coming up. A low day asks for less, and every part can be turned off
+- Shows a week or a whole month. Every past day keeps the water of its tide
+- Keeps notes, and turns a line such as `dentist tue 9am` into a task
+- Has its own icons that fill with water, four choices of letters and four sizes of text
 - Comes in three designs, full glass, clay and paper, with corners as round as you like them
 - Notices water, sleep, mood and movement without targets or streaks. Dip a shell to drink, or pull the kelp over the otter to say how you slept
 - Breathes with you for a minute, while the sea rises and falls
@@ -26,9 +29,11 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Reminds you before timed tasks, with Done and In 10 minutes on the notification
 - Works offline, with no account and no tracking
 
+<img src="docs/calendar.png" width="820" alt="A month in which every past day holds as much water as its tide was high">
+
 <img src="docs/myday.png" width="820" alt="My day, with habits as small pools, self-care, fitness and trackers">
 
-<img src="docs/designs.png" width="820" alt="The same week made of glass, of clay and of paper">
+<img src="docs/designs.png" width="820" alt="The same month made of glass, of clay and of paper">
 
 ## Install on Linux
 

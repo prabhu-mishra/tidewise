@@ -17,7 +17,7 @@ fun monthOf(date: LocalDate): List<LocalDate> {
 /** [coming] holds repeats that are not tasks yet. */
 data class CalendarDay(val date: LocalDate, val tasks: List<Task>, val coming: List<Task>)
 
-private val byTime = compareBy<Task>({ it.time == null }, { it.time }, { !it.important })
+private val byTime = compareBy<Task>({ it.done }, { it.time == null }, { it.time }, { !it.important }, { it.effort }, { it.id })
 
 /** What stands on each of these [days], which follow each other. */
 fun PlannerState.calendar(days: List<LocalDate>, today: LocalDate): List<CalendarDay> {

@@ -67,4 +67,11 @@
 - [x] Coming up, and bringing missed things to today
 - [x] A switch for every part and screen
 
+## Icons, letters, calendar and notes (specs 010 to 012)
+
+- [x] Our own icons that fill with water
+- [x] Four choices of letters and four sizes
+- [x] A month beside the week
+- [x] Notes, and turning a line into a task
+
 Later: `.deb`, `.rpm` and AUR packages, then other systems.
