@@ -21,6 +21,7 @@ kotlin {
         }
         getByName("desktopTest").dependencies {
             implementation(kotlin("test"))
+            implementation(libs.compose.ui.test)
         }
     }
 }
