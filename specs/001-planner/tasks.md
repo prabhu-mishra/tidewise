@@ -6,7 +6,7 @@
 - [x] Quick add
 - [x] Repeats
 - [x] Patterns
-- [ ] Saving and backups
+- [x] Saving and backups
 - [ ] Theme and tide control
 - [ ] Today screen
 - [ ] Task editing
