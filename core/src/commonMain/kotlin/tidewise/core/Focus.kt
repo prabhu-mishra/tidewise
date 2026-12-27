@@ -1,8 +1,11 @@
 package tidewise.core
 
+import kotlinx.serialization.Serializable
+
 private const val MINUTE = 60_000L
 
 /** A stretch of quiet work. Times are clock milliseconds, so it stays right after the computer sleeps. */
+@Serializable
 data class Focus(val taskId: String?, val title: String, val minutes: Int, val endsAt: Long, val pausedLeft: Long? = null) {
     val paused: Boolean get() = pausedLeft != null
 

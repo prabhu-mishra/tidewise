@@ -3,6 +3,7 @@ package tidewise.core
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
 
 /** Minutes after the start during which a late reminder still helps. */
 private const val LATE = 15
@@ -18,6 +19,7 @@ private fun Task.start(): LocalDateTime? = time?.let { LocalDateTime(date, it) }
 private fun Task.reminderKey() = "$id ${start()}"
 
 /** What was already sent, and what should come back at a later minute. */
+@Serializable
 data class Reminders(val sent: Set<String> = emptySet(), val later: Map<String, Long> = emptyMap()) {
     fun afterSending(tasks: List<Task>): Reminders =
         Reminders(sent + tasks.map { it.reminderKey() }, later - tasks.map { it.id }.toSet())
@@ -66,6 +68,24 @@ fun PlannerState.dayReminders(now: LocalDateTime): List<DayReminder> {
     val money = Place.HOME in settings.places && HomePart.MONEY in settings.home
     return bills.filter { money && it.wantsReminder(now.date) }.map { DayReminder(it.due, bill = it) } +
         birthdays.filter { it.wantsReminder(now.date) }.map { DayReminder(it.nextFrom(now.date), birthday = it) }
+}
+
+/** Things that come again are looked up this many days ahead. */
+private const val AHEAD = 8
+
+/** The next minute after [now] at which something may have to be said, or null when nothing ever will. For devices that sleep until then. */
+fun PlannerState.nextReminder(now: LocalDateTime, reminders: Reminders): LocalDateTime? {
+    if (!settings.reminders) return null
+    val minute = now.wallMinutes()
+    val days = (0..AHEAD).map(now.date::plusDays)
+    val timed = tasks.filter { !it.done && it.date >= now.date && it.reminderKey() !in reminders.sent }.mapNotNull { it.start()?.wallMinutes()?.minus(settings.remindBefore) }
+    val exact = days.flatMap { habitsToRemind(it) + dosesToRemind(it) }.mapNotNull { it.start()?.wallMinutes() }
+    val whole = days.map { LocalDateTime(it, MORNING) }.filter { dayReminders(it).isNotEmpty() }.map { it.wallMinutes() }
+    // A task may come closer without a time of its own in these days, so there is always another look.
+    val far = (bills.isNotEmpty() || birthdays.isNotEmpty()).let { if (it) listOf(LocalDateTime(days.last(), MORNING).wallMinutes()) else emptyList() }
+    return (timed + exact + whole + far + reminders.later.values).filter { it > minute }.minOrNull()?.let {
+        LocalDateTime(LocalDate.fromEpochDays((it / 1440).toInt()), LocalTime((it % 1440 / 60).toInt(), (it % 60).toInt()))
+    }
 }
 
 fun PlannerState.afterTelling(told: DayReminder, today: LocalDate): PlannerState = copy(
