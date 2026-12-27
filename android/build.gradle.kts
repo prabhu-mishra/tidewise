@@ -14,8 +14,21 @@ android {
     }
     // The same letters as on the desktop.
     sourceSets["main"].assets.directories.add("../app/src/letters")
-    // A build for trying things out lives beside the real one, with a planner of its own.
-    buildTypes { debug { applicationIdSuffix = ".debug" } }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+        // Builds for trying things out live beside the real one, with a planner of their own.
+        debug { applicationIdSuffix = ".debug" }
+        // As fast as the real one, but signed with the key for trying things out.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
 }
 
 dependencies { implementation(project(":app")) }
