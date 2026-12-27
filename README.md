@@ -23,6 +23,8 @@ cd tidewise
 ./gradlew :app:run
 ```
 
+To see changes live while you edit, use `./gradlew :app:hotRunDesktop --auto`. Set `TIDEWISE_DATA` to a test folder to keep your own tasks out of it.
+
 Run the tests with `./gradlew allTests`.
 
 ## How it is developed

@@ -7,10 +7,10 @@
 - [x] Repeats
 - [x] Patterns
 - [x] Saving and backups
-- [ ] Theme and tide control
-- [ ] Today screen
-- [ ] Task editing
-- [ ] Week, Patterns and Settings screens
+- [x] Theme and tide control
+- [x] Today screen
+- [x] Task editing
+- [x] Week, Patterns and Settings screens
 - [ ] App icon
 - [ ] Install from GitHub on Linux with one script
 
