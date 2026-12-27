@@ -29,6 +29,7 @@ private const val APP = "io.github.prabhu_mishra.Tidewise"
 private const val APP_PATH = "/io/github/prabhu_mishra/Tidewise"
 private const val TRAY_PATH = "/StatusNotifierItem"
 private const val MENU_PATH = "/StatusNotifierItem/Menu"
+private const val PORTAL = "org.freedesktop.portal.Desktop"
 private const val WATCHER = "org.kde.StatusNotifierWatcher"
 
 /** Where desktops keep "less motion": the common place, GNOME and KDE. Each one says it in its own way. */
@@ -83,7 +84,9 @@ class LinuxDesktop private constructor(private val bus: DBusConnection, private 
                 val place = signal.namespace to signal.key
                 if (place in STILL) { note(place, signal.value); tell() }
             }
-            bus.getRemoteObject("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", DesktopSettings::class.java)
+            // Small desktops have no such place. That is fine, and nothing to complain about.
+            if (!names.NameHasOwner(PORTAL) && PORTAL !in names.ListActivatableNames()) return@attempt
+            bus.getRemoteObject(PORTAL, "/org/freedesktop/portal/desktop", DesktopSettings::class.java)
                 .ReadAll(STILL.keys.map { it.first }.toTypedArray())
                 .forEach { (namespace, values) -> values.forEach { (key, value) -> note(namespace to key, value) } }
             if (asking.containsValue(true)) tell()
