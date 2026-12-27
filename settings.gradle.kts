@@ -18,4 +18,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "tidewise"
-include(":core", ":app")
+include(":core", ":app", ":android")

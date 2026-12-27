@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="deep">#16353A</color>
+    <style name="Tidewise" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/deep</item>
+    </style>
+</resources>

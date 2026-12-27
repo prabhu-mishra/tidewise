@@ -2,11 +2,17 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose)
+    alias(libs.plugins.android.library)
 }
 
 kotlin {
     jvmToolchain(21)
     jvm("desktop")
+    android {
+        namespace = "tidewise.app"
+        compileSdk { version = release(37) { minorApiLevel = 1 } }
+        minSdk = 26
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -15,6 +21,16 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
+        }
+        // For everything with a Java virtual machine: files, for now.
+        val javaMain by creating { dependsOn(commonMain.get()) }
+        androidMain {
+            dependsOn(javaMain)
+            dependencies { implementation(libs.activity) }
+        }
+        getByName("desktopMain") {
+            dependsOn(javaMain)
+            resources.srcDir("src/letters")
         }
         getByName("desktopMain").dependencies {
             implementation(libs.compose.desktop)

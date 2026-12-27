@@ -5,12 +5,15 @@ material3 = "1.13.0"
 serialization = "1.13.0"
 datetime = "0.9.1"
 dbus = "5.2.2"
+android = "9.5.3"
+activity = "1.13.0"
 
 [libraries]
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 dbus-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus" }
 dbus-socket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus" }
+activity = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 compose-desktop = { module = "org.jetbrains.compose.desktop:desktop", version.ref = "compose" }
@@ -22,4 +25,6 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+android-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "android" }
+android-application = { id = "com.android.application", version.ref = "android" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }

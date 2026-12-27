@@ -38,6 +38,13 @@ import java.nio.file.Path
 
 private fun systemDay(): LocalDate = java.time.LocalDate.now().toKotlinLocalDate()
 
+fun FileStore.Companion.defaultFolder(environment: Map<String, String> = System.getenv()): Path {
+    environment["TIDEWISE_DATA"]?.takeIf { it.isNotBlank() }?.let { return Path.of(it) }
+    val base = environment["XDG_DATA_HOME"]?.takeIf { it.startsWith("/") }?.let(Path::of)
+        ?: Path.of(System.getProperty("user.home"), ".local", "share")
+    return base.resolve("tidewise")
+}
+
 private val speaker = Speaker()
 private val autostart = Autostart.find()
 private var login by mutableStateOf(autostart?.on)

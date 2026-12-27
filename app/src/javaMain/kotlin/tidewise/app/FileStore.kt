@@ -90,8 +90,10 @@ class FileStore(val folder: Path) {
     fun export(state: PlannerState, target: Path) = writeFully(target, encodeState(state))
 
     /** Reads a backup, keeping a copy of [current] first. Returns null when the file is not usable. */
-    fun import(source: Path, current: PlannerState): PlannerState? {
-        val found = decodeState(source.readText()) as? Decoded.Ok ?: return null
+    fun import(source: Path, current: PlannerState): PlannerState? = import(source.readText(), current)
+
+    fun import(text: String, current: PlannerState): PlannerState? {
+        val found = decodeState(text) as? Decoded.Ok ?: return null
         writeFully(unusedName("before-import"), encodeState(current))
         return found.state
     }
@@ -111,12 +113,5 @@ class FileStore(val folder: Path) {
             .first { !it.exists() }
     }
 
-    companion object {
-        fun defaultFolder(environment: Map<String, String> = System.getenv()): Path {
-            environment["TIDEWISE_DATA"]?.takeIf { it.isNotBlank() }?.let { return Path.of(it) }
-            val base = environment["XDG_DATA_HOME"]?.takeIf { it.startsWith("/") }?.let(Path::of)
-                ?: Path.of(System.getProperty("user.home"), ".local", "share")
-            return base.resolve("tidewise")
-        }
-    }
+    companion object
 }
