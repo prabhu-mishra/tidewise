@@ -122,7 +122,9 @@ fun Layers(
             y += items.maxOf { it.height } + gap
         }
         val end = bySlot[Slot.Footer(index)].orEmpty().singleOrNull()?.measure(Constraints.fixedWidth(room))
-        if (end != null && end.height > 0) { placed += Triple(end, left, y); y += end.height + gap }
+        // Also placed while it is empty. Otherwise its gliding stands still, and it stays invisible when it has words again.
+        if (end != null) placed += Triple(end, left, y)
+        if (end != null && end.height > 0) y += end.height + gap
         val bottom = maxOf(y - gap, least) + padding
         panels += Triple(bySlot.getValue(Slot.Panel(index)).single().measure(Constraints.fixed(width, bottom - top)), 0, top)
         top = bottom

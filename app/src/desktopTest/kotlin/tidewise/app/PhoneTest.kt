@@ -192,4 +192,21 @@ class PhoneTest : AppTesting() {
         waitForIdle()
         onNodeWithContentDescription("What").assertIsFocused()
     }
+
+    @Test
+    fun anEmptyDaySaysSoAgainAfterTheLastTaskIsGone() {
+        for (still in listOf(true, false)) show(everything.copy(reducedMotion = still)) { model ->
+            mainClock.autoAdvance = false
+            fun nothing() = onNodeWithText("Nothing here yet.", substring = true)
+            mainClock.advanceTimeBy(1000)
+            nothing().assertExists()
+            val high = nothing().fetchSemanticsNode().size.height
+            runOnIdle { model.add(Task("a", "Call mum", today)) }
+            mainClock.advanceTimeBy(3000)
+            nothing().assertDoesNotExist()
+            runOnIdle { model.delete(model.state.tasks.single()) }
+            mainClock.advanceTimeBy(3000)
+            assertEquals(high, nothing().fetchSemanticsNode().size.height, "still: $still")
+        }
+    }
 }
