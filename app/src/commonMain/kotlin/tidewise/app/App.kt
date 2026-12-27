@@ -87,9 +87,13 @@ private fun rememberLook(water: Water, dark: Boolean, energy: Float, still: Bool
 private fun Modifier.follow(light: Light, on: Boolean): Modifier = pointerInput(on) {
     light.pointer = Offset.Unspecified
     if (on) awaitPointerEventScope {
+        var last = 0L
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            light.pointer = if (event.type == PointerEventType.Exit) Offset.Unspecified else event.changes.first().position
+            val change = event.changes.first()
+            // A mouse can report far more often than the glint has to move.
+            if (event.type == PointerEventType.Exit) light.pointer = Offset.Unspecified
+            else if (change.uptimeMillis - last >= 30) { last = change.uptimeMillis; light.pointer = change.position }
         }
     }
 }

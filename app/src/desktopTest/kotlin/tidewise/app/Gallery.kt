@@ -5,18 +5,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.FrameRecomposer
+import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.use
+import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.PictureRecorder
+import org.jetbrains.skia.Rect
 import org.junit.Assume.assumeTrue
+import tidewise.core.Corners
 import tidewise.core.DayCare
 import tidewise.core.Design
 import tidewise.core.Gift
@@ -41,7 +50,7 @@ import kotlin.io.path.writeBytes
 import kotlin.test.Test
 
 /** Draws the app into pictures for review. Runs only when TIDEWISE_PICTURES names a folder. */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class Gallery {
     private val today = LocalDate(2026, 12, 27)
     private val folder = System.getenv("TIDEWISE_PICTURES")?.let(Path::of)
@@ -145,6 +154,17 @@ class Gallery {
                 draw("design-settings-$name", model(55, look), 1240, 1100) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
                 draw("design-editor-$name", model(55, look), 1000, 900) { scene, _ -> scene.click(260f, 592f); clock(900) }
             }
+        }
+    }
+
+    @Test
+    fun corners() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            for (design in Design.entries) for (corners in Corners.entries.drop(1))
+                draw("corners-${design.name.lowercase()}-${corners.name.lowercase()}", model(55, Settings(theme = ThemeChoice.LIGHT, design = design, corners = corners)), 1000, 700)
+            for (design in Design.entries) for (light in listOf(true, false))
+                draw("narrow-${design.name.lowercase()}-$light", model(20, Settings(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK, design = design)), 460, 900)
         }
     }
 
@@ -263,18 +283,31 @@ class Gallery {
                     state.add(readTask(line, today, "t$i")!!.let { if (i < 60) it else it.copy(date = today.plusDays(i % 5)) })
                 }
                 val model = AppModel(state, today)
-                ImageComposeScene(1240, 900, Density(1f)) { App(model, computer) }.use { scene ->
-                    var now = 0L
-                    fun frame(): Double { val start = System.nanoTime(); scene.render(now); now += 16_000_000; return (System.nanoTime() - start) / 1e6 }
-                    repeat(3) { for (energy in listOf(15, 100)) { model.setEnergy(energy); repeat(60) { frame() } } }
-                    model.setEnergy(15)
-                    val frames = List(60) { frame() }
-                    val calm = List(60) { frame() }
-                    "$design moving: first %.1f, usual %.1f, slowest later %.1f ms. calm: usual %.1f ms\n".format(frames[0], frames.sorted()[30], frames.drop(2).max(), calm.sorted()[30])
+                val times = ImageComposeScene(1240, 900, Density(1f)) { App(model, computer) }.use { scene -> timed(model) { scene.render(it) } }
+                // The graphics card does the painting in a real window. This part is what the processor still has to do there.
+                val frames = FrameRecomposer(Dispatchers.Unconfined) { }
+                val scene = CanvasLayersComposeScene(frames, Density(1f), size = IntSize(1240, 900))
+                scene.setContent { App(model, computer) }
+                val orders = timed(model) { now ->
+                    frames.performFrame(now)
+                    scene.measureAndLayout()
+                    PictureRecorder().use { scene.draw(it.beginRecording(Rect.makeWH(1240f, 900f)).asComposeCanvas()); it.finishRecordingAsPicture().close() }
                 }
+                scene.close(); frames.close()
+                "$design painted here: $times\n$design without painting: $orders\n"
             }
             folder!!.resolve("frames.txt").toFile().writeText(report.joinToString(""))
         }
+    }
+
+    private fun timed(model: AppModel, render: (Long) -> Unit): String {
+        var now = 0L
+        fun frame(): Double { val start = System.nanoTime(); render(now); now += 16_000_000; return (System.nanoTime() - start) / 1e6 }
+        repeat(3) { for (energy in listOf(15, 100)) { model.setEnergy(energy); repeat(50) { frame() } } }
+        model.setEnergy(15)
+        val moving = List(50) { frame() }
+        val calm = List(30) { frame() }
+        return "moving: first %.1f, usual %.1f, slowest later %.1f ms. calm: usual %.1f ms".format(moving[0], moving.sorted()[25], moving.drop(2).max(), calm.sorted()[15])
     }
 
     @Test
