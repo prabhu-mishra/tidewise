@@ -67,7 +67,8 @@ import tidewise.core.newId
 /** A screen with a [place] can be turned off in Settings. */
 enum class Screen(val title: String, val key: Key, val icon: Icon, val place: Place? = null) {
     TODAY("Today", Key.One, Icon.TODAY), MY_DAY("My day", Key.Two, Icon.MY_DAY, Place.MY_DAY), CALENDAR("Calendar", Key.Three, Icon.CALENDAR, Place.WEEK), NOTES("Notes", Key.Four, Icon.NOTES, Place.NOTES),
-    VOYAGE("Voyage", Key.Five, Icon.VOYAGE, Place.VOYAGE), LOGBOOK("Logbook", Key.Six, Icon.LOGBOOK, Place.LOGBOOK), SETTINGS("Settings", Key.Seven, Icon.SETTINGS)
+    VOYAGE("Voyage", Key.Five, Icon.VOYAGE, Place.VOYAGE), LOGBOOK("Logbook", Key.Six, Icon.LOGBOOK, Place.LOGBOOK), HOME("Home", Key.Seven, Icon.HOUSE, Place.HOME),
+    SETTINGS("Settings", Key.Eight, Icon.SETTINGS)
 }
 
 private data class Change(val from: Pair<Water, Boolean>, val to: Pair<Water, Boolean>, val part: Float)
@@ -149,15 +150,20 @@ fun QuickAddWindow(model: AppModel, onClose: () -> Unit) = Themed(model) { _, _ 
 
 private val TAB_SIDE = 13.dp
 
-/** How wide the tabs are when each shows its name. */
+/** The space at the sides of each tab, and whether all names fit. In a narrow window only the chosen one shows its name. */
+private class TabRoom(val named: Boolean, val side: Dp)
+
 @Composable
-private fun roomForNames(screens: List<Screen>): Dp {
+private fun roomForTabs(screens: List<Screen>, width: Dp): TabRoom {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
     val density = LocalDensity.current
-    return remember(screens, style, density) {
-        with(density) { screens.map { measurer.measure(it.title, style).size.width.toDp() + 20.sp.toDp() + ICON_GAP + TAB_SIDE * 2 }.fold(8.dp) { all, one -> all + one } }
-    }
+    val names = remember(screens, style, density) { with(density) { screens.map { measurer.measure(it.title, style).size.width.toDp() + ICON_GAP } } }
+    val icons = with(density) { 20.sp.toDp() } * screens.size + 9.dp
+    val named = width >= names.fold(icons + TAB_SIDE * 2 * screens.size) { all, one -> all + one }
+    // The widest name counts, so the tabs keep their size when another one is chosen.
+    // A little is left over, so rounding never sends the last tab to a second line.
+    return TabRoom(named, if (named) TAB_SIDE else ((width - icons - names.max() - 14.dp) / (2 * screens.size)).coerceIn(3.dp, 11.dp))
 }
 
 @Composable
@@ -208,10 +214,11 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
             // The name and the tabs. In a narrow window the tabs go below the name.
             val top: @Composable (Color) -> Unit = { ink ->
                 BoxWithConstraints {
-                    val named = maxWidth >= roomForNames(screens)
+                    val room = roomForTabs(screens, maxWidth)
+                    val named = room.named
                     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Text("Tidewise", style = MaterialTheme.typography.titleLarge, color = ink, softWrap = false)
-                        val tabs = @Composable { back: Modifier -> Segments(screens.map { it to it.title }, screen, { screen = it }, back, role = Role.Tab, side = if (named) TAB_SIDE else 7.dp, icon = { it.icon }, onlyIcon = { !named && it != screen }) }
+                        val tabs = @Composable { back: Modifier -> Segments(screens.map { it to it.title }, screen, { screen = it }, back, role = Role.Tab, side = room.side, icon = { it.icon }, onlyIcon = { !named && it != screen }) }
                         if (screen == Screen.TODAY) OnWater { tabs(Modifier.background(LocalLooks.current.depths.first(), MaterialTheme.shapes.control)) } else tabs(Modifier)
                     }
                 }
@@ -233,11 +240,12 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
                             top(MaterialTheme.colorScheme.onBackground)
                             when (screen) {
                                 Screen.TODAY -> Unit
-                                Screen.MY_DAY -> MyDayScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
+                                Screen.MY_DAY -> MyDayScreen(model, computer, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                                 Screen.CALENDAR -> CalendarScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                                 Screen.NOTES -> NotesScreen(model, computer::time)
                                 Screen.VOYAGE -> VoyageScreen(model)
                                 Screen.LOGBOOK -> PatternsScreen(model, dark)
+                                Screen.HOME -> HomeScreen(model)
                                 Screen.SETTINGS -> SettingsScreen(model, computer, dark)
                             }
                         }

@@ -5,11 +5,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import tidewise.core.Bottle
 import tidewise.core.DayCare
+import tidewise.core.DayReminder
 import tidewise.core.Focus
 import tidewise.core.Gift
 import tidewise.core.Habit
+import tidewise.core.Medicine
 import tidewise.core.Mood
 import tidewise.core.ONE_MINUTE
 import tidewise.core.PlannerState
@@ -20,10 +23,13 @@ import tidewise.core.Task
 import tidewise.core.Tracker
 import tidewise.core.Workout
 import tidewise.core.add
+import tidewise.core.afterTelling
 import tidewise.core.bringMissed
 import tidewise.core.careOn
 import tidewise.core.changeCare
 import tidewise.core.clearEmptyMemos
+import tidewise.core.dayReminders
+import tidewise.core.doseOf
 import tidewise.core.dueReminders
 import tidewise.core.find
 import tidewise.core.finish
@@ -43,6 +49,7 @@ import tidewise.core.suggestions
 import tidewise.core.takeOff
 import tidewise.core.throwBottle
 import tidewise.core.tideAfter
+import tidewise.core.toggleDose
 import tidewise.core.toggleHabit
 import tidewise.core.toggleRoutine
 import tidewise.core.toggleStep
@@ -267,6 +274,18 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
         undoable("The bottle is gone.") { it.removeBottle(bottle.id) }
     }
 
+    fun tickDose(medicine: Medicine, date: LocalDate, time: LocalTime) { cheer(!medicine.isTaken(date, time)); state = state.toggleDose(medicine.id, date, time, today) }
+
+    /** Bills and birthdays to tell about now. */
+    fun dayReminders(now: LocalDateTime): List<DayReminder> = if (quietUntil?.let { now < it } == true) emptyList() else state.dayReminders(now)
+    private var quietUntil: LocalDateTime? = null
+
+    /** The state remembers what was told. When it did not work, the next try is in the next hour. */
+    fun told(reminder: DayReminder, sent: Boolean, now: LocalDateTime) {
+        if (sent) current = state.afterTelling(reminder, now.date)
+        else quietUntil = LocalDateTime(if (now.hour == 23) now.date.plusDays(1) else now.date, LocalTime((now.hour + 1) % 24, 0))
+    }
+
     private var reminders = Reminders()
 
     /** The tasks to remind about now. Each is given out once. */
@@ -275,8 +294,9 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
 
     fun remindLater(taskId: String, now: LocalDateTime) { reminders = reminders.snooze(taskId, now) }
 
-    /** Done was pressed on a reminder, for a task or a habit. */
+    /** Done was pressed on a reminder, for a task, a habit or a medicine. */
     fun finish(taskId: String) {
+        state.doseOf(taskId, today)?.let { return tickDose(it.medicine, it.date, it.time) }
         state.habitOf(taskId)?.takeIf { today !in it.done }?.let { return tickHabit(it, today) }
         finishTask(taskId)
     }

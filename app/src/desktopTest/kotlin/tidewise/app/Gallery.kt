@@ -26,25 +26,33 @@ import androidx.compose.ui.use
 import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.PictureRecorder
 import org.jetbrains.skia.Rect
 import org.junit.Assume.assumeTrue
+import tidewise.core.Bill
+import tidewise.core.Birthday
 import tidewise.core.Corners
 import tidewise.core.DayCare
+import tidewise.core.DayPart
 import tidewise.core.Design
 import tidewise.core.Effort
 import tidewise.core.Gift
 import tidewise.core.Habit
 import tidewise.core.Half
 import tidewise.core.Letters
+import tidewise.core.Medicine
 import tidewise.core.Mood
+import tidewise.core.Place
 import tidewise.core.PlannerState
 import tidewise.core.RoutineStep
 import tidewise.core.Settings
 import tidewise.core.Sign
 import tidewise.core.Sleep
 import tidewise.core.Span
+import tidewise.core.Spend
+import tidewise.core.SpendKind
 import tidewise.core.Step
 import tidewise.core.TextSize
 import tidewise.core.ThemeChoice
@@ -53,13 +61,24 @@ import tidewise.core.TrackerKind
 import tidewise.core.Water
 import tidewise.core.Workout
 import tidewise.core.add
+import tidewise.core.addShopping
 import tidewise.core.changeCare
+import tidewise.core.clearGot
+import tidewise.core.kindFor
+import tidewise.core.newId
 import tidewise.core.openBottle
 import tidewise.core.pinMemo
 import tidewise.core.plusDays
+import tidewise.core.readShopping
 import tidewise.core.readTask
+import tidewise.core.saveBill
+import tidewise.core.saveBirthday
+import tidewise.core.saveMedicine
+import tidewise.core.saveSpend
 import tidewise.core.setEnergy
 import tidewise.core.throwBottle
+import tidewise.core.toggleDose
+import tidewise.core.toggleShopping
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.SwingUtilities
@@ -255,6 +274,63 @@ class Gallery {
         m.day = today
     }
 
+    /** Everything from full, and Home, medicine and birthdays. */
+    private fun home(energy: Int, look: Settings) = full(energy, look.copy(parts = DayPart.entries.toSet(), places = Place.entries.toSet())).also { m ->
+        m.change { start ->
+            var n = 0
+            val spends = listOf("Chai" to 20_00L, "Bus" to 45_00L, "Groceries" to 1_840_50L, "Lunch" to 180_00L, "Movie" to 350_00L, "Medicine" to 620_00L, "Internet" to 799_00L, "Petrol" to 500_00L, "Soap" to 85_00L, "Coffee" to 120_00L)
+            spends.foldIndexed(start) { i, all, (title, paise) -> all.saveSpend(Spend("s$i", title, paise, today.plusDays(-i), all.kindFor(title))) }
+                .addShopping(readShopping("bread, butter")) { "o${n++}" }.let { it.toggleShopping("o0").toggleShopping("o1").clearGot() }
+                .addShopping(readShopping("milk 2 L, eggs 12, rice 5 kg, a very long name of something that is only sold in one small shop, soap")) { "i${n++}" }.toggleShopping("i3")
+                .saveBill(Bill("r", "Rent", 12_000_00, LocalDate(2027, 1, 1))).saveBill(Bill("i", "Internet", 799_00, LocalDate(2026, 12, 24))).saveBill(Bill("c", "Club", 1_00_000_00, LocalDate(2027, 3, 31), 12))
+                .saveMedicine(Medicine("m", "Vitamin D", "1 tablet", listOf(LocalTime(8, 0)))).saveMedicine(Medicine("n", "Cough syrup", "2 spoons after food", listOf(LocalTime(8, 0), LocalTime(14, 0), LocalTime(21, 0)))).toggleDose("n", today, LocalTime(8, 0), today)
+                .saveBirthday(Birthday("a", "Anna", 1, 5, 2007)).saveBirthday(Birthday("b", "Grandfather", 12, 27)).saveBirthday(Birthday("d", "Dev", 12, 10))
+        }
+    }
+
+    /** Home, medicine, birthdays and the time that is left. */
+    @Test
+    fun homes() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            time = LocalDateTime(2026, 12, 27, 11, 24, 8)
+            for (design in Design.entries) for (light in listOf(true, false)) {
+                val look = Settings(theme = if (light) ThemeChoice.LIGHT else ThemeChoice.DARK, design = design)
+                val name = "${design.name.lowercase()}-${if (light) "light" else "dark"}"
+                draw("home-$name", home(if (light) 60 else 90, look), 1240, 1000, Screen.HOME)
+                draw("health-$name", home(if (light) 60 else 90, look), 1240, 1700, Screen.MY_DAY)
+                draw("cakes-$name", home(if (light) 60 else 90, look), 1240, 900, Screen.CALENDAR)
+            }
+            val look = Settings(theme = ThemeChoice.LIGHT)
+            val huge = look.copy(letters = Letters.HAND, textSize = TextSize.HUGE)
+            for ((name, one) in listOf("normal" to look, "huge" to huge)) {
+                draw("home-narrow-$name", home(60, one), 420, 2100, Screen.HOME)
+                draw("health-narrow-$name", home(60, one), 420, 2100, Screen.MY_DAY)
+                draw("cakes-narrow-$name", home(60, one), 420, 1300, Screen.CALENDAR)
+                draw("today-tabs-$name", home(60, one), 420, 700)
+            }
+            draw("home-huge", home(60, huge), 1240, 1200, Screen.HOME)
+            draw("health-huge", home(60, huge), 1240, 1900, Screen.MY_DAY)
+            draw("home-medium", home(60, look), 900, 1300, Screen.HOME)
+            draw("home-wide", home(60, look), 1900, 1000, Screen.HOME)
+            draw("cakes-week", home(60, look.copy(span = Span.WEEK)), 1240, 800, Screen.CALENDAR)
+            for ((name, one) in listOf("glass" to look, "clay" to look.copy(design = Design.CLAY, theme = ThemeChoice.DARK))) {
+                draw("form-bill-$name", home(60, one), 1240, 900, Screen.HOME) { scene, _ -> scene.click(751f, 165f); clock(900) }
+                draw("form-spend-$name", home(60, one), 1240, 900, Screen.HOME) { scene, _ -> scene.click(900f, 638f); clock(900) }
+                draw("form-medicine-$name", home(60, one), 1240, 900, Screen.MY_DAY) { scene, _ -> scene.click(532f, 707f); clock(900) }
+                draw("form-birthday-$name", home(60, one), 1240, 900, Screen.CALENDAR) { scene, _ -> scene.click(1076f, 530f); clock(900) }
+            }
+            draw("form-bill-huge", home(60, huge), 420, 1100, Screen.HOME) { scene, _ -> scene.click(332f, 796f); clock(900) }
+            draw("home-empty", AppModel(PlannerState(lastDay = today, settings = look.copy(places = Place.entries.toSet())), today), 1240, 700, Screen.HOME)
+            draw("home-settings", home(60, look), 1240, 2300, Screen.SETTINGS)
+            time = LocalDateTime(2026, 8, 10, 11, 24, 8)
+            draw("august", home(60, look), 1240, 700, Screen.MY_DAY)
+            draw("august-narrow", home(60, look), 420, 700, Screen.MY_DAY)
+            draw("august-huge", home(60, huge), 420, 900, Screen.MY_DAY)
+            time = LocalDateTime(2026, 12, 27, 11, 0)
+        }
+    }
+
     /** My day: busy, empty and narrow. */
     @Test
     fun myDay() {
@@ -431,11 +507,20 @@ class Gallery {
                 report.append(design).append(" month, next day: ").append(frames(Screen.CALENDAR, busy) { n -> busy.calendarDay = today.plusDays(n % 4 - 3) })
                 report.append(design).append(" 200 notes, typing: ").append(frames(Screen.NOTES, many) { n -> many.writeMemo("n7", "Note number 7\n" + "a".repeat(n), LocalDateTime(2026, 12, 27, 11, n % 60)) })
             }
+            for (design in Design.entries) {
+                val look = Settings(theme = ThemeChoice.DARK, design = design)
+                val shop = home(80, look).also { m ->
+                    m.change { s -> s.addShopping((1..200).map { "Thing $it" to "$it" }, ::newId).copy(spending = (1..500).map { Spend("x$it", "Entry $it", it * 100L, today.plusDays(-it % 27), SpendKind.entries[it % 7]) }) }
+                }
+                report.append(design).append(" 200 things and 500 entries, ticking: ").append(frames(Screen.HOME, shop) { n -> shop.change { it.toggleShopping(it.shopping[n].id) } })
+                val day = home(80, look)
+                report.append(design).append(" the seconds: ").append(frames(Screen.MY_DAY, day, 9, 1) { n -> time = LocalDateTime(2026, 12, 27, 11, 24, 10 + n); Thread.sleep(1020) })
+            }
             folder!!.resolve("other-frames.txt").toFile().writeText(report.toString())
         }
     }
 
-    private fun frames(screen: Screen, model: AppModel, change: (Int) -> Unit): String {
+    private fun frames(screen: Screen, model: AppModel, times: Int = 24, skip: Int = 8, change: (Int) -> Unit): String {
         val frames = FrameRecomposer(Dispatchers.Unconfined) { }
         val scene = CanvasLayersComposeScene(frames, Density(1f), size = IntSize(1240, 1400))
         scene.setContent { App(model, computer, screen) }
@@ -450,9 +535,9 @@ class Gallery {
         }
         val first = frame()
         // The frame right after each change is the heavy one.
-        val heavy = List(24) { n -> change(n); val most = maxOf(frame(), frame()); repeat(10) { frame() }; most }.drop(8).sorted()
+        val heavy = List(times) { n -> change(n); val most = maxOf(frame(), frame()); repeat(10) { frame() }; most }.drop(skip).sorted()
         scene.close(); frames.close()
-        return "opens in %.0f ms, usual %.1f, slowest %.1f ms\n".format(first, heavy[8], heavy.last())
+        return "opens in %.0f ms, usual %.1f, slowest %.1f ms\n".format(first, heavy[heavy.size / 2], heavy.last())
     }
 
     private fun timed(model: AppModel, render: (Long) -> Unit): String {

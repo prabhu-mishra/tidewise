@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import tidewise.core.CareSummary
+import tidewise.core.DayReminder
 import tidewise.core.Design
 import tidewise.core.Effort
 import tidewise.core.Gift
@@ -22,6 +23,7 @@ import tidewise.core.Voyage
 import tidewise.core.Water
 import tidewise.core.minutesUntilStart
 import tidewise.core.plusDays
+import tidewise.core.rupees
 
 val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 private val MONTH_NAMES = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -114,7 +116,8 @@ fun Water.label(): String = when (this) {
 fun StillOpen.sentence(): String = listOfNotNull(
     when (habits) { 0 -> null; 1 -> "1 habit"; else -> "$habits habits" },
     when (routine) { null -> null; Half.MORNING -> "your morning routine"; Half.EVENING -> "your evening routine" },
-).joinToString(" and ")
+    when (doses) { 0 -> null; 1 -> "1 medicine"; else -> "$doses medicines" },
+).let { parts -> if (parts.size < 3) parts.joinToString(" and ") else parts.dropLast(1).joinToString(", ") + " and " + parts.last() }
 
 /** For a reminder: "3 pm, in 10 minutes". */
 fun Task.startLabel(now: LocalDateTime): String {
@@ -167,3 +170,8 @@ fun Voyage.line(): String = when {
     part < 0.75f -> "You are well on your way."
     else -> "Land is in sight."
 }
+
+/** A title and a line for the reminder about a bill or a birthday. */
+fun DayReminder.words(today: LocalDate): Pair<String, String> =
+    bill?.let { "${it.title}, ${rupees(it.paise)}" to (if (it.due < today) "It ${it.dueLabel(today)}" else "Due ${it.due.label(today)}") }
+        ?: birthday!!.let { it.sentence(date) to date.label(today).replaceFirstChar(Char::uppercase) }

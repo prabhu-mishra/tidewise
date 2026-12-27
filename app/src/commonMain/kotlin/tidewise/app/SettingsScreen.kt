@@ -41,12 +41,14 @@ import tidewise.core.Care
 import tidewise.core.Corners
 import tidewise.core.DayPart
 import tidewise.core.Design
+import tidewise.core.HomePart
 import tidewise.core.Letters
 import tidewise.core.Place
 import tidewise.core.REMIND_CHOICES
 import tidewise.core.TextSize
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
+import tidewise.core.showsMedicine
 
 /** What only the operating system can do. */
 interface Computer {
@@ -64,6 +66,8 @@ interface Computer {
     fun drop() = Unit
 
     /** Null when starting at login is not possible here. */
+    /** False while the window is closed or put away. */
+    fun isSeen(): Boolean = true
     val startsAtLogin: Boolean? get() = null
     fun startAtLogin(on: Boolean) = Unit
 }
@@ -118,6 +122,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                         REMIND_CHOICES.map { it to if (it == 0) "At the start" else "$it min" },
                         settings.remindBefore, { choice -> model.settings { it.copy(remindBefore = choice) } },
                     )
+                    if (settings.reminders && model.state.showsMedicine) Option("Hide the names of medicines", "Reminders then say \"Time for your medicine\".", settings.hideMedicine) { on -> model.settings { it.copy(hideMedicine = on) } }
                 } else Text("This desktop does not accept notifications, so Tidewise cannot remind you.", style = MaterialTheme.typography.bodyMedium)
                 computer.startsAtLogin?.let { on ->
                     Option("Start at login", "Tidewise waits in the tray.", on, onChange = computer::startAtLogin)
@@ -129,7 +134,7 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                     Action("Save a backup", computer::export)
                     Action("Open a backup", computer::import)
                 }
-                Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+7 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+8 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         val right = @Composable {
@@ -147,9 +152,11 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
             }
             Panel("Parts of My day", Icon.MY_DAY) {
                 listOf(
+                    Triple(DayPart.TIME_LEFT, "Time left", "Of the year, the month, the week and the day."),
                     Triple(DayPart.WEEK, "Week", "Choose a day, to look back or plan ahead."), Triple(DayPart.HABITS, "Habits", "Again and again, and smaller on low days."),
-                    Triple(DayPart.SELF_CARE, "Self-care", "A morning and an evening routine."), Triple(DayPart.FITNESS, "Fitness", "Workouts and movement, week by week."),
-                    Triple(DayPart.TRACKERS, "Trackers", "Water, sleep, mood and your own."), Triple(DayPart.COMING_UP, "Coming up", "Appointments and important tasks of the next 30 days."),
+                    Triple(DayPart.SELF_CARE, "Self-care", "A morning and an evening routine."), Triple(DayPart.MEDICINE, "Medicine", "What you take and when, with reminders."),
+                    Triple(DayPart.FITNESS, "Fitness", "Workouts and movement, week by week."),
+                    Triple(DayPart.TRACKERS, "Trackers", "Water, sleep, mood and your own."), Triple(DayPart.COMING_UP, "Coming up", "Appointments, important tasks and birthdays of the next 30 days."),
                     Triple(DayPart.TASKS, "Tasks and reminders", "The tasks of the day."),
                 ).forEach { (part, name, help) ->
                     Option(name, help, part in settings.parts, Place.MY_DAY in settings.places) { on -> model.settings { it.copy(parts = if (on) it.parts + part else it.parts - part) } }
@@ -161,8 +168,15 @@ fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
                     Triple(Place.MY_DAY, "My day", "Habits, routines, fitness and trackers."), Triple(Place.WEEK, "Calendar", "A week or a month at a glance."),
                     Triple(Place.NOTES, "Notes", "Words that are not a task."),
                     Triple(Place.VOYAGE, "Voyage", "The islands, and letters to yourself."), Triple(Place.LOGBOOK, "Logbook", "Your tides over weeks and months."),
+                    Triple(Place.HOME, "Home", "The shopping list, bills and spending."),
                 ).forEach { (place, name, help) ->
                     Option(name, help, place in settings.places) { on -> model.settings { it.copy(places = if (on) it.places + place else it.places - place) } }
+                }
+                if (Place.HOME in settings.places) {
+                    Text("Parts of Home")
+                    listOf(Triple(HomePart.SHOPPING, "Shopping", "A list that remembers what you buy."), Triple(HomePart.MONEY, "Bills and spending", "Only written down. Nothing is ever paid from here.")).forEach { (part, name, help) ->
+                        Option(name, help, part in settings.home) { on -> model.settings { it.copy(home = if (on) it.home + part else it.home - part) } }
+                    }
                 }
             }
         }

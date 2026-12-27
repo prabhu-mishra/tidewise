@@ -46,12 +46,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDate
+import tidewise.core.Birthday
 import tidewise.core.CalendarDay
 import tidewise.core.Span
 import tidewise.core.Task
 import tidewise.core.calendar
 import tidewise.core.firstOfMonth
 import tidewise.core.monthOf
+import tidewise.core.newId
 import tidewise.core.plusDays
 import tidewise.core.plusMonths
 
@@ -149,7 +151,7 @@ private fun Cell(day: CalendarDay, on: Boolean, isToday: Boolean, inMonth: Boole
         // As high as four lines of words, so it grows with the size of the text.
         modifier.height(with(LocalDensity.current) { if (roomy) 96.sp.toDp() + 14.dp else 44.sp.toDp() + 8.dp })
             .selectable(on, null, touch(shape, if (on) colors.onPrimary else colors.primary), role = Role.RadioButton, onClick = onClick)
-            .saying("${day.date.weekday()} ${day.date.short()}" + when (count) { 0 -> ""; 1 -> ", 1 task"; else -> ", $count tasks" })
+            .saying("${day.date.weekday()} ${day.date.short()}" + when (count) { 0 -> ""; 1 -> ", 1 task"; else -> ", $count tasks" } + day.birthdays.joinToString("") { ", ${it.sentence(day.date)}" })
             .then(if (on) Modifier.material(Part.STRONG, shape) else if (inMonth) Modifier.material(Part.CARD, shape) else Modifier)
             .clip(shape)
             .drawBehind { if (tide != null && !on) wave(size.height * (1f - 0.9f * tide / 100f), 2.dp.toPx(), day.date.day * 0.8f, water.copy(alpha = PAST_WATER)) }
@@ -157,10 +159,14 @@ private fun Cell(day: CalendarDay, on: Boolean, isToday: Boolean, inMonth: Boole
         horizontalAlignment = if (roomy) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         val ring = isToday && !on
-        Text(
-            "${day.date.day}", Modifier.then(if (ring) Modifier.background(colors.primary, CircleShape).padding(horizontal = 7.dp) else Modifier),
-            color = if (ring) colors.onPrimary else ink, style = if (isToday) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge, maxLines = 1,
-        )
+        val cake = @Composable { if (day.birthdays.isNotEmpty()) Glyph(Icon.CAKE, true, size = if (roomy) 17.sp else 13.sp, ink = if (on) colors.onPrimary else if (tide != null) colors.onSurface else colors.primary) }
+        Row(if (roomy) Modifier.fillMaxWidth() else Modifier, if (roomy) Arrangement.SpaceBetween else Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+            Text(
+                "${day.date.day}", Modifier.then(if (ring) Modifier.background(colors.primary, CircleShape).padding(horizontal = 7.dp) else Modifier),
+                color = if (ring) colors.onPrimary else ink, style = if (isToday) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge, maxLines = 1,
+            )
+            cake()
+        }
         val all = day.tasks.map { it to true } + day.coming.map { it to false }
         if (roomy) {
             val shown = if (all.size > LINES) all.take(LINES - 1) else all
@@ -187,10 +193,17 @@ private fun Dot(real: Boolean, done: Boolean, color: Color) = Canvas(Modifier.si
     else drawCircle(color, size.width / 2 - 0.7.dp.toPx(), style = Stroke(1.4.dp.toPx()))
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Day(model: AppModel, day: CalendarDay, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Unit) =
     DayPanel(if (day.date == model.today) "Today, ${day.date.short()}" else "${day.date.weekday()}, ${day.date.short()}", Icon.CALENDAR) {
+        var editing by remember { mutableStateOf<Birthday?>(null) }
+        day.birthdays.forEach { BirthdayRow(it, day.date) { editing = it } }
         TasksOn(model, day.date, onOpen)
         if (day.coming.isNotEmpty()) Text("Comes again: " + day.coming.joinToString(", ") { it.title }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Action("Add a task", { onAdd(day.date) })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Action("Add a task", { onAdd(day.date) })
+            Action("Add a birthday", { editing = Birthday(newId(), "", day.date.month.ordinal + 1, day.date.day) })
+        }
+        editing?.let { birthday -> BirthdaySheet(birthday, model, isNew = model.state.birthdays.none { it.id == birthday.id }) { editing = null } }
     }

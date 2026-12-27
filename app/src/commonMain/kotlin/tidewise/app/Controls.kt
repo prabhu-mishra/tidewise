@@ -42,7 +42,7 @@ import tidewise.core.Design
 enum class Weight { STRONG, PLAIN, QUIET }
 
 @Composable
-fun Action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, weight: Weight = Weight.PLAIN, small: Boolean = false) {
+fun Action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, weight: Weight = Weight.PLAIN, small: Boolean = false, lines: Int = 1) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.control
     val ink = when (weight) { Weight.STRONG -> colors.onPrimary; Weight.PLAIN -> colors.onSurface; Weight.QUIET -> LocalSea.current.link }
@@ -58,7 +58,7 @@ fun Action(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, ena
             })
             .defaultMinSize(minHeight = if (small) 30.dp else 38.dp).padding(horizontal = if (small) 9.dp else if (weight == Weight.QUIET) 12.dp else 18.dp, vertical = if (small) 5.dp else 8.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(text, color = ink, maxLines = lines, softWrap = lines > 1, style = MaterialTheme.typography.labelLarge) }
 }
 
 /** One of several things that can be on. */

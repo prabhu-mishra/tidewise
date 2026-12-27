@@ -106,6 +106,10 @@ fun main(arguments: Array<String>) {
                         val sent = withContext(Dispatchers.IO) { desktop.notify(task.title, task.startLabel(now), task.id) }
                         if (!sent) model.remindLater(task.id, now)
                     }
+                    for (reminder in model.dayReminders(now)) {
+                        val (title, text) = reminder.words(now.date)
+                        model.told(reminder, withContext(Dispatchers.IO) { desktop.notify(title, text) }, now)
+                    }
                     // A tray that disappears must not leave Tidewise running where nobody can reach it.
                     withContext(Dispatchers.IO) { desktop.checkTray() }
                     if (!open && !quickAdd && !staysInTray()) open = true
@@ -149,6 +153,7 @@ private class DesktopComputer(
     private val window: Frame, private val store: FileStore, private val model: AppModel, private val desktop: LinuxDesktop?,
 ) : Computer {
     override val place = store.folder.toString()
+    override fun isSeen() = window.isVisible && window.extendedState and Frame.ICONIFIED == 0
     override val canRemind = desktop != null
     override fun time() = systemTime()
     override fun millis() = System.currentTimeMillis()

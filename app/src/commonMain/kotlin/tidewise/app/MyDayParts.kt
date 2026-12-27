@@ -86,7 +86,7 @@ import tidewise.core.weekOf
 private val POOL = 30.dp
 
 @Composable
-private fun Small(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Small(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 fun HabitsPart(model: AppModel, day: LocalDate) {
@@ -131,19 +131,22 @@ private fun HabitName(habit: Habit, day: LocalDate, level: Level, week: List<Loc
     }
 }
 
-/** One day of a habit. Water fills it when it is done. */
+/** One day of a habit. */
 @Composable
-private fun Pool(habit: Habit, date: LocalDate, model: AppModel) {
+private fun Pool(habit: Habit, date: LocalDate, model: AppModel) =
+    PoolMark(date in habit.done, date <= model.today, "${habit.title}, ${date.weekday()}", habit.isOn(date)) { model.tickHabit(habit, date) }
+
+/** Water fills it when it is [done]. Where nothing was planned there is only a dot. */
+@Composable
+internal fun PoolMark(done: Boolean, open: Boolean, name: String, planned: Boolean = true, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val done = date in habit.done
-    val open = habit.isOn(date) && date <= model.today
     val full by animateFloatAsState(if (done) 1f else 0f, if (LocalStill.current) snap() else spring(dampingRatio = 0.45f, stiffness = 190f))
     Box(Modifier.width(POOL + 4.dp), Alignment.Center) {
         Canvas(
             Modifier.size(POOL)
-                .then(if (open) Modifier.toggleable(done, null, touch(CircleShape), role = Role.Checkbox) { model.tickHabit(habit, date) }.semantics { contentDescription = "${habit.title}, ${date.weekday()}" } else Modifier),
+                .then(if (open && planned) Modifier.toggleable(done, null, touch(CircleShape), role = Role.Checkbox) { onToggle() }.semantics { contentDescription = name } else Modifier),
         ) {
-            if (!habit.isOn(date)) { drawCircle(colors.outline, 2.dp.toPx(), alpha = 0.6f); return@Canvas }
+            if (!planned) { drawCircle(colors.outline, 2.dp.toPx(), alpha = 0.6f); return@Canvas }
             val line = 1.6.dp.toPx()
             val edge = size.width / 2 - 2.dp.toPx()
             if (full > 0.01f) clipPath(Path().apply { addOval(Rect(center, edge)) }) {
@@ -154,7 +157,13 @@ private fun Pool(habit: Habit, date: LocalDate, model: AppModel) {
     }
 }
 
+/** The days of the week. At least one stays chosen. */
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DayChoice(days: Set<Int>, onChange: (Set<Int>) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    (1..7).forEach { n -> Pill(DAY_NAMES[n - 1].take(3), n in days, { (if (n in days) days - n else days + n).let { if (it.isNotEmpty()) onChange(it) } }) }
+}
+
 @Composable
 private fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
     var title by remember { mutableStateOf(habit.title) }
@@ -170,9 +179,7 @@ private fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: (
     Field(title, { title = it }, name = "What", hint = "Read a chapter", inner = Modifier.focusRequester(first))
     Field(small, { small = it }, name = "On a low day", hint = "One page", help = "A small version that counts just the same. You can leave it empty.")
     Small("On")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (1..7).forEach { n -> Pill(DAY_NAMES[n - 1].take(3), n in days, { (if (n in days) days - n else days + n).let { if (it.isNotEmpty()) days = it } }) }
-    }
+    DayChoice(days) { days = it }
     Field(at, { at = it }, Modifier.widthIn(max = 260.dp), name = "Remind me at", hint = "8 pm", wrong = at.isNotBlank() && time == null, help = if (at.isNotBlank() && time == null) "Try 8pm or 20:00" else "Leave it empty for no reminder.")
     Small("Icon")
     SignChoice(sign) { sign = it }
@@ -183,7 +190,7 @@ private fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: (
 }
 
 @Composable
-private fun ColumnScope.SheetButtons(ready: Boolean, onDelete: (() -> Unit)?, onClose: () -> Unit, onSave: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+internal fun ColumnScope.SheetButtons(ready: Boolean, onDelete: (() -> Unit)?, onClose: () -> Unit, onSave: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     if (onDelete != null) Action("Delete", onDelete, weight = Weight.QUIET)
     Spacer(Modifier.weight(1f))
     Action("Cancel", onClose, weight = Weight.QUIET)
@@ -223,10 +230,10 @@ private fun StepRow(step: RoutineStep, day: LocalDate, changing: Boolean, model:
 }
 
 @Composable
-private fun Remove(name: String, onRemove: () -> Unit) = Action("Remove", onRemove, Modifier.semantics { contentDescription = "Remove $name" }, weight = Weight.QUIET, small = true)
+internal fun Remove(name: String, onRemove: () -> Unit) = Action("Remove", onRemove, Modifier.semantics { contentDescription = "Remove $name" }, weight = Weight.QUIET, small = true)
 
 @Composable
-private fun AddLine(hint: String, onAdd: (String) -> Unit) {
+internal fun AddLine(hint: String, onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     fun add() { if (text.isNotBlank()) { onAdd(text.trim()); text = "" } }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

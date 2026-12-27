@@ -58,9 +58,11 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import tidewise.core.Birthday
 import tidewise.core.Design
 import tidewise.core.Level
 import tidewise.core.Task
+import tidewise.core.birthdaysOn
 import tidewise.core.daylight
 import tidewise.core.levelOf
 import tidewise.core.missed
@@ -121,7 +123,7 @@ fun TodayScreen(
                     })
                 }
                 val open = state.stillOpen(today, now().time)
-                if (open != null) Action("My day: ${open.sentence()}", onMyDay, small = true)
+                if (open != null) Action("My day: ${open.sentence()}", onMyDay, small = true, lines = 3)
                 CareRow(model, phase, now)
                 Washed(model)
                 QuickAdd(model, quickAdd, onEmpty)
@@ -356,6 +358,8 @@ fun WeekScreen(model: AppModel, span: @Composable () -> Unit, onOpen: (Task) -> 
     val today = model.today
     val moves = remember(state, today) { state.suggestions(today) }
     val first = today.plusDays(week * 7)
+    var editing by remember { mutableStateOf<Birthday?>(null) }
+    editing?.let { BirthdaySheet(it, model, isNew = false) { editing = null } }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         CalendarHead(if (week == 0) "The next seven days" else "${first.short()} to ${first.plusDays(6).short()}", span, week == 0, { week-- }, { week = 0 }, { week++ })
         Board(
@@ -365,7 +369,12 @@ fun WeekScreen(model: AppModel, span: @Composable () -> Unit, onOpen: (Task) -> 
                 (0..6).chunked(perRow).map { row -> row.map { it to 1f } }
             },
             gliding = !model.still,
-            header = { DayHeader(it, today) },
+            header = { column ->
+                Column {
+                    DayHeader(column, today)
+                    state.birthdaysOn(column.date).forEach { BirthdayRow(it, column.date, tight = true) { editing = it } }
+                }
+            },
             footer = { column -> Action("Add", { onAdd(column.date) }, weight = Weight.QUIET) },
             card = { column, task ->
                 TaskCard(task, waiting = task.id in column.sunk,

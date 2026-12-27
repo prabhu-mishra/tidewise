@@ -129,7 +129,7 @@ class NotesAndCalendarTest : AppTesting() {
             model.settings { it.copy(letters = letters, textSize = size) }
             waitForIdle()
         }
-        for ((key, tab) in listOf(Key.Two to "My day", Key.Three to "Calendar", Key.Four to "Notes", Key.Five to "Voyage", Key.Six to "Logbook", Key.Seven to "Settings", Key.One to "Today")) {
+        for ((key, tab) in listOf(Key.Two to "My day", Key.Three to "Calendar", Key.Four to "Notes", Key.Five to "Voyage", Key.Six to "Logbook", Key.Eight to "Settings", Key.One to "Today")) {
             onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(key) } }
             waitForIdle()
             onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true) and (hasText(tab) or hasContentDescription(tab))).assertExists()
