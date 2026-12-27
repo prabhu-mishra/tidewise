@@ -95,7 +95,10 @@ fun readTask(text: String, today: LocalDate, id: String = newId()): Task? {
     )
 }
 
-fun readTasks(text: String, today: LocalDate): List<Task> = text.lines().mapNotNull { readTask(it, today) }
+private val LIST_MARK = Regex("^\\s*(?:(?:[-*+•]|\\d{1,3}[.)])\\s+)?(?:\\[[ xX]?]\\s+)?")
+
+/** Reads many lines, and leaves out list marks such as "-" and "1.". */
+fun readTasks(text: String, today: LocalDate): List<Task> = text.lines().mapNotNull { readTask(it.replaceFirst(LIST_MARK, ""), today) }
 
 private operator fun MatchResult.component1() = groupValues[1]
 private operator fun MatchResult.component2() = groupValues[2]

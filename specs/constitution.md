@@ -1,7 +1,7 @@
 # Project rules
 
 1. **Never lose a task.** No action, crash or damaged file may silently remove one.
-2. **Kind on low days.** No streaks, scores or guilt.
+2. **Kind on low days.** Progress may only move forward, and a day off never costs anything. No streaks, scores or guilt.
 3. **Appointments stay put.** A task with a time moves only when the user says so.
 4. **Reversible.** A suggestion changes what is shown, not what was planned, until the day is over.
 5. **Private.** No account, tracking or network access.

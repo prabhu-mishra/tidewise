@@ -28,7 +28,10 @@ fun decodeState(text: String): Decoded = try {
     when {
         version > STATE_VERSION -> Decoded.Newer
         version < 1 -> Decoded.Damaged
-        else -> json.decodeFromJsonElement(PlannerState.serializer(), root).let { if (it.isSound()) Decoded.Ok(it.copy(version = STATE_VERSION), version) else Decoded.Damaged }
+        else -> json.decodeFromJsonElement(PlannerState.serializer(), root).let { state ->
+            if (!state.isSound()) Decoded.Damaged
+            else Decoded.Ok((if (version < 4) state.withEarlierVoyage() else state).copy(version = STATE_VERSION), version)
+        }
     }
 } catch (_: SerializationException) {
     Decoded.Damaged
@@ -43,4 +46,6 @@ private fun PlannerState.isSound(): Boolean =
         tasks.all { it.id.isNotBlank() && it.title.isNotBlank() && it.minutes in MINUTES_RANGE } &&
         energy.values.all { it in 0..100 } &&
         care.values.all { it.cups >= 0 && it.moved >= 0 && it.focused >= 0 } &&
+        sailed >= 0 && tasks.all { it.sailed >= 0 } &&
+        bottles.distinctBy { it.id }.size == bottles.size &&
         settings.lowBudget >= 0 && settings.mediumBudget >= 0 && settings.remindBefore in 0..1440

@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 3
+const val STATE_VERSION = 4
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -15,6 +15,10 @@ fun effortFor(minutes: Int): Effort = when {
     minutes <= 45 -> Effort.MEDIUM
     else -> Effort.HEAVY
 }
+
+/** A small part of a task. */
+@Serializable
+data class Step(val text: String, val done: Boolean = false)
 
 @Serializable
 data class Task(
@@ -36,6 +40,9 @@ data class Task(
     val scheduled: LocalDate = date,
     /** The occurrence created when this one was finished. */
     val nextId: String? = null,
+    val steps: List<Step> = emptyList(),
+    /** How far finishing this one sailed. */
+    val sailed: Int = 0,
 )
 
 @Serializable
@@ -75,6 +82,10 @@ data class PlannerState(
     val lastDay: LocalDate,
     val settings: Settings = Settings(),
     val care: Map<LocalDate, DayCare> = emptyMap(),
+    /** The whole voyage. It never gets smaller, except when a finished task is taken back. */
+    val sailed: Int = 0,
+    val wearing: Set<Gift> = emptySet(),
+    val bottles: List<Bottle> = emptyList(),
 ) {
     fun energyOn(date: LocalDate): Int = energy[date] ?: 100
 }

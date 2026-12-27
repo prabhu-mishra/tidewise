@@ -42,24 +42,32 @@ private fun occurrenceAfter(task: Task, rule: Repeat, today: LocalDate, id: Stri
     return task.copy(
         id = id, date = date, scheduled = date,
         done = false, doneOn = null, pinnedOn = null, nextId = null,
+        steps = task.steps.map { it.copy(done = false) }, sailed = 0,
     )
 }
 
 fun PlannerState.finish(id: String, today: LocalDate, nextId: String = newId()): PlannerState {
     val task = find(id)?.takeIf { !it.done } ?: return this
     val next = task.repeat?.let { occurrenceAfter(task, it, today, nextId) }
-    val finished = change(id) { it.copy(done = true, doneOn = today, nextId = next?.id) }
+    val distance = task.distanceAt(levelOf(energyOn(today)))
+    val finished = change(id) { it.copy(done = true, doneOn = today, nextId = next?.id, sailed = distance) }.sail(distance)
     return if (next == null) finished else finished.add(next)
 }
 
 fun PlannerState.unfinish(id: String): PlannerState {
     val task = find(id)?.takeIf { it.done } ?: return this
-    val open = task.copy(done = false, doneOn = null, nextId = null)
-    val next = task.nextId?.let(::find) ?: return change(id) { open }
+    val open = task.copy(done = false, doneOn = null, nextId = null, sailed = 0)
+    val back = sail(-task.sailed)
+    val next = task.nextId?.let(::find) ?: return back.change(id) { open }
     val rule = task.repeat
     val doneOn = task.doneOn
     val untouched = rule != null && doneOn != null && next == occurrenceAfter(task, rule, doneOn, next.id)
-    return if (untouched) remove(next.id).change(id) { open } else change(id) { open.copy(repeat = null) }
+    return if (untouched) back.remove(next.id).change(id) { open } else back.change(id) { open.copy(repeat = null) }
+}
+
+/** Ticks one step, or takes the tick back. */
+fun PlannerState.toggleStep(id: String, index: Int): PlannerState = change(id) { task ->
+    task.copy(steps = task.steps.mapIndexed { i, step -> if (i == index) step.copy(done = !step.done) else step })
 }
 
 /** Moves a repeating task to its next date without finishing it. */
