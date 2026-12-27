@@ -67,12 +67,9 @@ private fun rememberLook(water: Water, dark: Boolean, energy: Float, still: Bool
     return if (part >= 1f) now else blend(lookFor(from.first, energy, from.second), now, part)
 }
 
+/** The colours of the current tide and theme. */
 @Composable
-fun App(model: AppModel, backups: Backups) {
-    var screen by remember { mutableStateOf(Screen.TODAY) }
-    var editing by remember { mutableStateOf<Pair<Task, Boolean>?>(null) }
-    var addNow by remember { mutableStateOf(0) }
-    val quickAdd = remember { FocusRequester() }
+private fun Themed(model: AppModel, content: @Composable (energy: Float, dark: Boolean) -> Unit) {
     val settings = model.state.settings
     val dark = when (settings.theme) {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
@@ -82,12 +79,35 @@ fun App(model: AppModel, backups: Backups) {
     val energy by animateFloatAsState(
         model.state.energyOn(model.today).toFloat(), if (settings.reducedMotion) snap() else tween(280),
     )
+    TideTheme(rememberLook(settings.water, dark, energy, settings.reducedMotion), settings.reducedMotion) { content(energy, dark) }
+}
+
+/** A small window with only the quick add field. */
+@Composable
+fun QuickAddWindow(model: AppModel, onClose: () -> Unit) = Themed(model) { _, _ ->
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Surface(
+        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            (event.type == KeyEventType.KeyDown && event.key == Key.Escape).also { if (it) onClose() }
+        },
+        color = MaterialTheme.colorScheme.background,
+    ) { Box(Modifier.padding(12.dp), Alignment.Center) { QuickAdd(model, focus, onAdded = onClose) } }
+}
+
+@Composable
+fun App(model: AppModel, computer: Computer) {
+    var screen by remember { mutableStateOf(Screen.TODAY) }
+    var editing by remember { mutableStateOf<Pair<Task, Boolean>?>(null) }
+    var addNow by remember { mutableStateOf(0) }
+    val quickAdd = remember { FocusRequester() }
     LaunchedEffect(addNow) { if (addNow > 0) quickAdd.requestFocus() }
 
     LaunchedEffect(model.settling) {
         if (model.settling.isNotEmpty()) { delay(750); model.settle() }
     }
-    TideTheme(rememberLook(settings.water, dark, energy, settings.reducedMotion), settings.reducedMotion) {
+    val settings = model.state.settings
+    Themed(model) { energy, dark ->
         Surface(
             Modifier.fillMaxSize().onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
@@ -115,7 +135,7 @@ fun App(model: AppModel, backups: Backups) {
                             Screen.TODAY -> TodayScreen(model, energy, quickAdd) { editing = it to false }
                             Screen.WEEK -> WeekScreen(model, { editing = it to false }) { editing = Task(newId(), "", it) to true }
                             Screen.PATTERNS -> PatternsScreen(model, dark)
-                            Screen.SETTINGS -> SettingsScreen(model, backups, dark)
+                            Screen.SETTINGS -> SettingsScreen(model, computer, dark)
                         }
                     }
                 }

@@ -4,8 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import tidewise.core.PlannerState
+import tidewise.core.Reminders
 import tidewise.core.Task
+import tidewise.core.dueReminders
 import tidewise.core.add
 import tidewise.core.find
 import tidewise.core.finish
@@ -81,6 +84,16 @@ class AppModel(initial: PlannerState, today: LocalDate, notice: String? = null) 
     fun save(task: Task) {
         if (state.find(task.id) == null) add(task) else state = state.update(task)
     }
+
+    private var reminders = Reminders()
+
+    /** The tasks to remind about now. Each is given out once. */
+    fun takeReminders(now: LocalDateTime): List<Task> =
+        state.dueReminders(now, reminders).also { if (it.isNotEmpty()) reminders = reminders.afterSending(it) }
+
+    fun remindLater(taskId: String, now: LocalDateTime) { reminders = reminders.snooze(taskId, now) }
+
+    fun finish(taskId: String) { state.find(taskId)?.takeIf { !it.done }?.let(::toggle) }
 
     fun keepToday(task: Task) { state = state.keepToday(task.id, today) }
 

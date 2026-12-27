@@ -100,10 +100,10 @@ private fun Tide(model: AppModel, shown: Float, energy: Int) = BoxWithConstraint
 }
 
 @Composable
-private fun QuickAdd(model: AppModel, focus: FocusRequester) {
+fun QuickAdd(model: AppModel, focus: FocusRequester, onAdded: () -> Unit = {}) {
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(text, model.today) { readTask(text, model.today, "preview") }
-    fun add() { if (model.addText(text)) text = "" }
+    fun add() { if (model.addText(text)) { text = ""; onAdded() } }
     Column(Modifier.glass().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(

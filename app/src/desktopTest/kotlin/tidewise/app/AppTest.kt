@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipe
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import tidewise.core.PlannerState
 import tidewise.core.Settings
 import tidewise.core.Water
@@ -35,7 +36,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
     private val today = LocalDate(2026, 12, 27)
-    private val backups = object : Backups {
+    private val computer = object : Computer {
         override val place = "a folder"
         override fun export() = Unit
         override fun import() = Unit
@@ -44,7 +45,7 @@ class AppTest {
     private fun start(vararg lines: String, still: Boolean = true, check: ComposeUiTest.(AppModel) -> Unit) = runComposeUiTest {
         val empty = PlannerState(lastDay = today, settings = Settings(reducedMotion = still))
         val model = AppModel(lines.foldIndexed(empty) { i, state, line -> state.add(readTask(line, today, "t$i")!!) }, today)
-        setContent { App(model, backups) }
+        setContent { App(model, computer) }
         check(model)
     }
 
@@ -139,5 +140,27 @@ class AppTest {
         onNodeWithText("Kelp forest").performClick()
         onNodeWithText("Glass").performClick()
         assertEquals(Water.KELP to false, model.state.settings.run { water to glass })
+    }
+
+    @Test
+    fun aReminderIsGivenOnceAndCanFinishItsTask() = start("doctor 3pm 1h") { model ->
+        val now = LocalDateTime.parse("2026-12-27T14:52")
+        val task = model.takeReminders(now).single()
+        assertEquals("3 pm, in 8 minutes", task.startLabel(now))
+        assertTrue(model.takeReminders(now).isEmpty())
+        model.finish(task.id)
+        model.finish(task.id)
+        assertTrue(model.state.tasks.single().done)
+    }
+
+    @Test
+    fun quickAddWindowAddsAndCloses() = runComposeUiTest {
+        val model = AppModel(PlannerState(lastDay = today), today)
+        var closed = 0
+        setContent { QuickAddWindow(model) { closed++ } }
+        onNode(hasSetTextAction()).performTextInput("dentist tue 9am")
+        onNode(hasSetTextAction()).performImeAction()
+        assertEquals(listOf("Dentist"), model.state.tasks.map { it.title })
+        assertEquals(1, closed)
     }
 }

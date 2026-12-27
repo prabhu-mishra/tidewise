@@ -29,19 +29,27 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import tidewise.core.REMIND_CHOICES
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
 
 /** What only the operating system can do. */
-interface Backups {
+interface Computer {
     val place: String
     fun export()
     fun import()
+
+    /** False when reminders have no way to reach the user. */
+    val canRemind: Boolean get() = true
+
+    /** Null when starting at login is not possible here. */
+    val startsAtLogin: Boolean? get() = null
+    fun startAtLogin(on: Boolean) = Unit
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(model: AppModel, backups: Backups, dark: Boolean) {
+fun SettingsScreen(model: AppModel, computer: Computer, dark: Boolean) {
     val settings = model.state.settings
     Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
@@ -61,11 +69,25 @@ fun SettingsScreen(model: AppModel, backups: Backups, dark: Boolean) {
             Budget("Low tide", settings.lowBudget) { value -> model.settings { it.copy(lowBudget = value) } }
             Text("Appointments always stay, even when they go over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Panel("Reminders") {
+            if (computer.canRemind) {
+                Option("Remind me before timed tasks", "Closing the window keeps Tidewise in the tray, so it can still remind you.", settings.reminders) { on ->
+                    model.settings { it.copy(reminders = on) }
+                }
+                if (settings.reminders) Segments(
+                    REMIND_CHOICES.map { it to if (it == 0) "At the start" else "$it min" },
+                    settings.remindBefore, { choice -> model.settings { it.copy(remindBefore = choice) } },
+                )
+            } else Text("This desktop does not accept notifications, so Tidewise cannot remind you.", style = MaterialTheme.typography.bodyMedium)
+            computer.startsAtLogin?.let { on ->
+                Option("Start at login", "Tidewise waits in the tray.", on, computer::startAtLogin)
+            }
+        }
         Panel("Your data") {
-            Text("Everything stays on this computer, in ${backups.place}.", style = MaterialTheme.typography.bodyMedium)
+            Text("Everything stays on this computer, in ${computer.place}.", style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Action("Save a backup", backups::export)
-                Action("Open a backup", backups::import)
+                Action("Save a backup", computer::export)
+                Action("Open a backup", computer::import)
             }
             Text("Ctrl+N adds a task. Ctrl+1 to Ctrl+4 switch screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -4,10 +4,13 @@ compose = "1.13.0"
 material3 = "1.13.0"
 serialization = "1.13.0"
 datetime = "0.9.1"
+dbus = "5.2.2"
 
 [libraries]
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
+dbus-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus" }
+dbus-socket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 compose-desktop = { module = "org.jetbrains.compose.desktop:desktop", version.ref = "compose" }

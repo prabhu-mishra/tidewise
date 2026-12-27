@@ -1,5 +1,6 @@
 package tidewise.app
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
@@ -26,10 +27,11 @@ import kotlin.test.Test
 class Gallery {
     private val today = LocalDate(2026, 12, 27)
     private val folder = System.getenv("TIDEWISE_PICTURES")?.let(Path::of)
-    private val backups = object : Backups {
+    private val computer = object : Computer {
         override val place = "/home/you/.local/share/tidewise"
         override fun export() = Unit
         override fun import() = Unit
+        override val startsAtLogin = false
     }
 
     private fun model(energy: Int, settings: Settings): AppModel {
@@ -43,8 +45,11 @@ class Gallery {
         return AppModel(lines.foldIndexed(start) { i, state, line -> state.add(readTask(line, today, "t$i")!!) }, today)
     }
 
-    private fun draw(name: String, model: AppModel, width: Int = 1240, height: Int = 900, steps: (ImageComposeScene, (String) -> Unit) -> Unit = { _, _ -> }) {
-        ImageComposeScene(width, height, Density(1f)) { App(model, backups) }.use { scene ->
+    private fun draw(name: String, model: AppModel, width: Int = 1240, height: Int = 900, steps: (ImageComposeScene, (String) -> Unit) -> Unit = { _, _ -> }) =
+        draw(name, model, width, height, { App(it, computer) }, steps)
+
+    private fun draw(name: String, model: AppModel, width: Int, height: Int, content: @Composable (AppModel) -> Unit, steps: (ImageComposeScene, (String) -> Unit) -> Unit = { _, _ -> }) {
+        ImageComposeScene(width, height, Density(1f)) { content(model) }.use { scene ->
             var now = 0L
             fun save(label: String) = Files.createDirectories(folder!!).resolve("$label.png").writeBytes(scene.render(now).encodeToData(EncodedImageFormat.PNG)!!.bytes)
             repeat(10) { scene.render(now); now += 100_000_000 }
@@ -77,6 +82,8 @@ class Gallery {
                 clock(900)
             }
         }
+        draw("settings-more", model(60, dark), 1240, 1150) { scene, _ -> scene.click(1240f - 78f, 40f); clock(900) }
+        draw("quick-add", model(60, dark), 610, 140, { QuickAddWindow(it) {} })
         draw("solid", model(15, dark.copy(glass = false)))
         draw("narrow", model(15, dark), 520, 1000)
         draw("tap-done", model(100, dark), 1240, 1000) { scene, save ->

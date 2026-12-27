@@ -1,6 +1,7 @@
 package tidewise.app
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
@@ -10,6 +11,7 @@ import tidewise.core.Repeat
 import tidewise.core.RepeatKind
 import tidewise.core.Task
 import tidewise.core.Water
+import tidewise.core.minutesUntilStart
 import tidewise.core.plusDays
 
 val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -81,4 +83,17 @@ fun Water.label(): String = when (this) {
     Water.SALT -> "Salt lake"
     Water.GLOW -> "Night glow"
     Water.FOG -> "Fog"
+}
+
+/** For a reminder: "3 pm, in 10 minutes". */
+fun Task.startLabel(now: LocalDateTime): String {
+    val left = minutesUntilStart(now) ?: return ""
+    val soon = when {
+        left > 1 -> "in $left minutes"
+        left == 1 -> "in 1 minute"
+        left == 0 -> "now"
+        left > -60 -> "started ${-left} min ago"
+        else -> "earlier today"
+    }
+    return "${time!!.label()}, $soon"
 }
