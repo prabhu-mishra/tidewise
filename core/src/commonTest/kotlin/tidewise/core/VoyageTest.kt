@@ -77,6 +77,18 @@ class VoyageTest {
     }
 
     @Test
+    fun aFileFromBeforeTheSkyKeepsEverything() {
+        val now = with("a 2h", "b 10 min", energy = 10).finish("t0", SUNDAY)
+        val old = encodeState(now.copy(version = 4)).replace(Regex(",\\s*\"skyFollowsClock\": \\w+"), "")
+        assertTrue("skyFollowsClock" !in old)
+        val read = assertIs<Decoded.Ok>(decodeState(old))
+        assertEquals(4, read.version)
+        assertEquals(now.tasks, read.state.tasks)
+        assertEquals(now.settings, read.state.settings)
+        assertTrue(read.state.settings.skyFollowsClock)
+    }
+
+    @Test
     fun stepsAreTickedOneByOneAndStartAgainNextTime() {
         val state = stateOf(read("clean every week", "t").copy(steps = listOf(Step("Sink"), Step("Floor"))))
         val one = state.toggleStep("t", 1)

@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 4
+const val STATE_VERSION = 5
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -72,6 +72,8 @@ data class Settings(
     val ambience: Ambience = Ambience.NONE,
     /** A drop when a task is finished. */
     val dropSound: Boolean = false,
+    /** False keeps the sky at midday. */
+    val skyFollowsClock: Boolean = true,
 )
 
 @Serializable
