@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -57,10 +60,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.delay
 import tidewise.core.Design
+import tidewise.core.Found
+import tidewise.core.FoundKind
 import tidewise.core.Place
 import tidewise.core.Task
 import tidewise.core.ThemeChoice
 import tidewise.core.Water
+import tidewise.core.find
 import tidewise.core.gifts
 import tidewise.core.newId
 
@@ -170,6 +176,8 @@ private fun roomForTabs(screens: List<Screen>, width: Dp): TabRoom {
 fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
     var screen by remember { mutableStateOf(start) }
     var editing by remember { mutableStateOf<Pair<Task, Boolean>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf<Found?>(null) }
     var emptying by remember { mutableStateOf(false) }
     var addNow by remember { mutableStateOf(0) }
     val quickAdd = remember { FocusRequester() }
@@ -204,6 +212,7 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
                 val target = screens.firstOrNull { it.key == event.key }
                 when {
                     target != null -> screen = target
+                    event.key == Key.F -> searching = true
                     event.key == Key.N -> { screen = Screen.TODAY; addNow++ }
                     else -> return@onPreviewKeyEvent false
                 }
@@ -217,7 +226,10 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
                     val room = roomForTabs(screens, maxWidth)
                     val named = room.named
                     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                        Text("Tidewise", style = MaterialTheme.typography.titleLarge, color = ink, softWrap = false)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Tidewise", style = MaterialTheme.typography.titleLarge, color = ink, softWrap = false)
+                            Box(Modifier.clickable(null, touch(MaterialTheme.shapes.control), role = Role.Button) { searching = true }.semantics { contentDescription = "Search" }.padding(7.dp)) { Glyph(Icon.SEARCH, ink = ink) }
+                        }
                         val tabs = @Composable { back: Modifier -> Segments(screens.map { it to it.title }, screen, { screen = it }, back, role = Role.Tab, side = room.side, icon = { it.icon }, onlyIcon = { !named && it != screen }) }
                         if (screen == Screen.TODAY) OnWater { tabs(Modifier.background(LocalLooks.current.depths.first(), MaterialTheme.shapes.control)) } else tabs(Modifier)
                     }
@@ -266,6 +278,27 @@ fun App(model: AppModel, computer: Computer, start: Screen = Screen.TODAY) {
                         },
                     ) { Text(note.text) }
                 }
+            }
+        }
+        if (searching) SearchSheet(model, { searching = false }) { one ->
+            searching = false
+            when (one.kind) {
+                FoundKind.TASK, FoundKind.FINISHED -> editing = model.state.find(one.id)?.let { it to false }
+                FoundKind.NOTE -> { model.openMemo(one.id); screen = Screen.NOTES }
+                FoundKind.SHOPPING -> screen = Screen.HOME
+                else -> found = one
+            }
+        }
+        found?.let { (kind, id) ->
+            val close = { found = null }
+            val state = model.state
+            when (kind) {
+                FoundKind.BIRTHDAY -> state.birthdays.firstOrNull { it.id == id }?.let { BirthdaySheet(it, model, isNew = false, close) }
+                FoundKind.BILL -> state.bills.firstOrNull { it.id == id }?.let { BillSheet(it, model, isNew = false, close) }
+                FoundKind.SPENDING -> state.spending.firstOrNull { it.id == id }?.let { SpendSheet(it, model, close) }
+                FoundKind.HABIT -> state.habits.firstOrNull { it.id == id }?.let { HabitSheet(it, model, isNew = false, close) }
+                FoundKind.MEDICINE -> state.medicines.firstOrNull { it.id == id }?.let { MedicineSheet(it, model, isNew = false, close) }
+                else -> Unit
             }
         }
         if (emptying) EmptyHead(model.today, { model.addAll(it); emptying = false }) { emptying = false }

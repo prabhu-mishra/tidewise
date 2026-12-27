@@ -74,7 +74,7 @@ internal fun readTimes(text: String, today: LocalDate): List<LocalTime>? =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MedicineSheet(medicine: Medicine, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
+fun MedicineSheet(medicine: Medicine, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
     var title by remember { mutableStateOf(medicine.title) }
     var dose by remember { mutableStateOf(medicine.dose) }
     var at by remember { mutableStateOf(medicine.times.joinToString(", ") { it.label() }) }

@@ -165,7 +165,7 @@ internal fun DayChoice(days: Set<Int>, onChange: (Set<Int>) -> Unit) = FlowRow(h
 }
 
 @Composable
-private fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
+fun HabitSheet(habit: Habit, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
     var title by remember { mutableStateOf(habit.title) }
     var small by remember { mutableStateOf(habit.small) }
     var days by remember { mutableStateOf(habit.days) }

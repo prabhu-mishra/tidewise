@@ -30,6 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -164,7 +169,7 @@ fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Di
     val shape = MaterialTheme.shapes.extraLarge
     val edge = LocalSea.current.edge
     Surface(
-        Modifier.widthIn(max = 560.dp).border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.25f))), shape),
+        Modifier.onPreviewKeyEvent { event -> (event.key == Key.Escape && event.type == KeyEventType.KeyDown).also { if (it) onClose() } }.widthIn(max = 560.dp).border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.25f))), shape),
         shape = shape, color = MaterialTheme.colorScheme.surfaceContainer,
     ) { Column(Modifier.verticalScroll(rememberScrollState()).padding(28.dp), Arrangement.spacedBy(14.dp), content = content) }
 }

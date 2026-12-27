@@ -14,6 +14,7 @@ import tidewise.core.Half
 import tidewise.core.Island
 import tidewise.core.Letters
 import tidewise.core.Level
+import tidewise.core.LookBack
 import tidewise.core.Mood
 import tidewise.core.Repeat
 import tidewise.core.RepeatKind
@@ -99,6 +100,17 @@ fun CareSummary.sentences(): List<String> = buildList {
     energyByMood[Mood.BRIGHT]?.let { add("On bright days your tide is around $it%.") }
     energyByMood[Mood.EVEN]?.let { add("On even days your tide is around $it%.") }
     energyByMood[Mood.DOWN]?.let { add("On down days your tide is around $it%.") }
+}
+
+private fun times(count: Int): String = when (count) { 1 -> "once"; 2 -> "twice"; else -> "$count times" }
+
+/** What a week held besides its tasks. */
+fun LookBack.sentences(): List<String> = buildList {
+    habits.forEach { (title, count) -> add("$title: ${times(count)}.") }
+    if (moved > 0) add("You moved for ${minutesLabel(moved)}.")
+    if (focused > 0) add("You focused for ${minutesLabel(focused)}.")
+    if (goodNights > 0) add(if (goodNights == 1) "You slept well on 1 night." else "You slept well on $goodNights nights.")
+    if (brightDays > 0) add(if (brightDays == 1) "1 day was bright." else "$brightDays days were bright.")
 }
 
 fun Design.label(): String = when (this) { Design.GLASS -> "Full glass"; Design.CLAY -> "Clay"; Design.PAPER -> "Paper" }

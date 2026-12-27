@@ -157,7 +157,7 @@ private fun BillsPart(model: AppModel) {
 }
 
 @Composable
-private fun BillSheet(bill: Bill, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
+fun BillSheet(bill: Bill, model: AppModel, isNew: Boolean, onClose: () -> Unit) = Sheet(onClose) {
     var title by remember { mutableStateOf(bill.title) }
     var amount by remember { mutableStateOf(if (bill.paise > 0) plainAmount(bill.paise) else "") }
     var dueText by remember { mutableStateOf(bill.due.toString()) }
@@ -276,7 +276,7 @@ private fun SpendRow(spend: Spend, today: LocalDate, onOpen: () -> Unit) = Row(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpendSheet(spend: Spend, model: AppModel, onClose: () -> Unit) = Sheet(onClose) {
+fun SpendSheet(spend: Spend, model: AppModel, onClose: () -> Unit) = Sheet(onClose) {
     var title by remember { mutableStateOf(spend.title) }
     var amount by remember { mutableStateOf(plainAmount(spend.paise)) }
     var dayText by remember { mutableStateOf(spend.date.toString()) }

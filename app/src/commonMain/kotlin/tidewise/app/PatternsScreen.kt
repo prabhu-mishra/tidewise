@@ -54,6 +54,7 @@ fun PatternsScreen(model: AppModel, dark: Boolean) = CompositionLocalProvider(Lo
                 else -> "${DAY_NAMES[found.lowest!! - 1]}s run low. ${DAY_NAMES[found.highest!! - 1]}s carry the most."
             },
         )
+        LookBackPart(model, dark)
         Panel("Last five weeks", Icon.CALENDAR) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 found.days.take(7).forEach { (date, _) ->

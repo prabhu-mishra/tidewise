@@ -17,9 +17,15 @@ import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.FrameRecomposer
 import androidx.compose.ui.scene.CanvasLayersComposeScene
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.use
@@ -64,6 +70,7 @@ import tidewise.core.add
 import tidewise.core.addShopping
 import tidewise.core.changeCare
 import tidewise.core.clearGot
+import tidewise.core.finish
 import tidewise.core.kindFor
 import tidewise.core.newId
 import tidewise.core.openBottle
@@ -79,8 +86,10 @@ import tidewise.core.setEnergy
 import tidewise.core.throwBottle
 import tidewise.core.toggleDose
 import tidewise.core.toggleShopping
+import tidewise.core.writeWeek
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
@@ -594,5 +603,36 @@ class Gallery {
                 Triple("wide", light.copy(theme = ThemeChoice.DARK, design = Design.PAPER), 1920 to 1200),
             )) for (screen in Screen.entries) draw("every-$name-${screen.ordinal}", notes(home(60, look)), size.first, size.second, screen)
         }
+    }
+
+    /** Looking back and searching, in every design. */
+    @Test
+    fun lookingAndSearching() {
+        assumeTrue(folder != null)
+        fun week(look: Settings) = notes(home(60, look)).also { m ->
+            m.change { start ->
+                val names = listOf("Doctor visit", "Pay the rent", "Write to the bank about the lost card", "Laundry", "Call mum", "Edit the video", "Water the plants", "Clean the kitchen", "Tidy the desk", "Plan the trip")
+                names.foldIndexed(start) { n, all, name -> all.add(readTask(name, today, "d$n")!!).finish("d$n", today.plusDays(-(n * n) % 6), "e$n") }.let { all -> (3..7).fold(all) { s, n -> s.add(readTask("small thing $n", today, "f$n")!!).finish("f$n", today, "g$n") } }
+                    .changeCare(today) { it.copy(moved = 25, focused = 50, sleep = Sleep.GOOD, mood = Mood.BRIGHT) }.changeCare(today.plusDays(-2)) { it.copy(sleep = Sleep.GOOD) }
+                    .writeWeek(today, "Soup with Anna while it rained.")
+            }
+        }
+        val light = Settings(theme = ThemeChoice.LIGHT)
+        val looks = listOf(
+            Triple("glass", light, 1240 to 1000), Triple("clay", light.copy(theme = ThemeChoice.DARK, design = Design.CLAY), 1240 to 1000), Triple("paper", light.copy(water = Water.SALT, design = Design.PAPER), 1240 to 1000),
+            Triple("narrow", light, 420 to 1500), Triple("huge", light.copy(textSize = TextSize.HUGE), 420 to 1500), Triple("wide-huge", light.copy(textSize = TextSize.HUGE), 1480 to 1000),
+        )
+        onWindowThread { for ((name, look, size) in looks) draw("back-$name", week(look), size.first, size.second, Screen.LOGBOOK) }
+        for ((name, look, size) in looks) search("found-$name", week(look.copy(reducedMotion = true)), size.first, minOf(size.second, 1000))
+    }
+
+    /** Typing needs a window that has the focus, which only a test has. */
+    @OptIn(ExperimentalTestApi::class)
+    private fun search(name: String, model: AppModel, width: Int, height: Int) = runDesktopComposeUiTest(width, height) {
+        setContent { App(model, computer, Screen.LOGBOOK) }
+        onNodeWithContentDescription("Search").performClick()
+        onNodeWithContentDescription("Search everything").performTextInput("an")
+        waitForIdle()
+        ImageIO.write(captureToImage().toAwtImage(), "png", folder!!.resolve("$name.png").toFile())
     }
 }
