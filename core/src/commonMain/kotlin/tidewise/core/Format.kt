@@ -61,4 +61,8 @@ private fun PlannerState.isSound(): Boolean =
         care.values.all { it.cups >= 0 && it.moved >= 0 && it.focused >= 0 } &&
         sailed >= 0 && tasks.all { it.sailed >= 0 } &&
         bottles.distinctBy { it.id }.size == bottles.size &&
+        listOf(habits.map { it.id to it.title }, routine.map { it.id to it.title }, workouts.map { it.id to it.title }, trackers.map { it.id to it.title })
+            .all { list -> list.distinctBy { it.first }.size == list.size && list.all { (id, title) -> id.isNotBlank() && title.isNotBlank() } } &&
+        workouts.all { it.minutes in MINUTES_RANGE } && habits.all { it.days.isNotEmpty() && it.days.all { day -> day in 1..7 } } &&
+        trackers.all { it.values.values.all { value -> value in 1..1440 } } &&
         settings.lowBudget >= 0 && settings.mediumBudget >= 0 && settings.remindBefore in 0..1440

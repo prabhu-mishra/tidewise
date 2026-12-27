@@ -28,7 +28,7 @@ fun PlannerState.dueReminders(now: LocalDateTime, reminders: Reminders): List<Ta
     if (!settings.reminders) return emptyList()
     val minute = now.wallMinutes()
     val moved = suggestions(now.date).keys
-    return tasks.filter { task ->
+    return (tasks + habitsToRemind(now.date)).filter { task ->
         val start = task.start()?.wallMinutes()
         val back = reminders.later[task.id]
         when {

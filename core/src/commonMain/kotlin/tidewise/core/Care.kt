@@ -46,9 +46,13 @@ fun PlannerState.careSummary(today: LocalDate): CareSummary {
         val days = recent.values.map(pick).filter { it > 0 }.sorted()
         return if (days.size < ENOUGH_DAYS) null else days[days.size / 2]
     }
+    fun usualMinutes(): Int? {
+        val days = (0..34).map { movedOn(today.plusDays(-it)) }.filter { it > 0 }.sorted()
+        return if (days.size < ENOUGH_DAYS) null else days[days.size / 2]
+    }
     val moods = recent.filter { (date, day) -> day.mood != null && date in energy }
     return CareSummary(
-        usual { it.cups }, usual { it.moved }, usual { it.focused },
+        usual { it.cups }, usualMinutes(), usual { it.focused },
         if (moods.size < ENOUGH_DAYS) emptyMap()
         else moods.entries.groupBy({ it.value.mood!! }, { energyOn(it.key) }).mapValues { it.value.average().toInt() },
     )

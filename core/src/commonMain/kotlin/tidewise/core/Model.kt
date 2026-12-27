@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 
-const val STATE_VERSION = 6
+const val STATE_VERSION = 7
 val MINUTES_RANGE = 5..600
 
 @Serializable
@@ -83,6 +83,8 @@ data class Settings(
     val dropSound: Boolean = false,
     /** False keeps the sky at midday. */
     val skyFollowsClock: Boolean = true,
+    val parts: Set<DayPart> = DayPart.entries.toSet(),
+    val places: Set<Place> = Place.entries.toSet(),
 )
 
 @Serializable
@@ -97,6 +99,10 @@ data class PlannerState(
     val sailed: Int = 0,
     val wearing: Set<Gift> = emptySet(),
     val bottles: List<Bottle> = emptyList(),
+    val habits: List<Habit> = emptyList(),
+    val routine: List<RoutineStep> = emptyList(),
+    val workouts: List<Workout> = emptyList(),
+    val trackers: List<Tracker> = emptyList(),
 ) {
     fun energyOn(date: LocalDate): Int = energy[date] ?: 100
 }

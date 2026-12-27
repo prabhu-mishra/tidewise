@@ -1,5 +1,6 @@
 package tidewise.core
 
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,6 +44,25 @@ class FormatTest {
         assertTrue("design" !in before(true) && "corners" !in before(true))
         assertEquals(Decoded.Ok(state, 5), decodeState(before(true)))
         assertEquals(Decoded.Ok(state.copy(settings = state.settings.copy(design = Design.PAPER)), 5), decodeState(before(false)))
+    }
+
+    @Test
+    fun aFileFromBeforeMyDayOpensWithEveryPartOn() {
+        val text = encodeState(state).replace("\"version\": $STATE_VERSION", "\"version\": 6")
+        val older = listOf("parts", "places", "habits", "routine", "workouts", "trackers").fold(text) { all, name -> all.replace(Regex(",\\s*\"$name\": \\[[^\\]]*]"), "") }
+        assertTrue("habits" !in older && "parts" !in older)
+        assertEquals(Decoded.Ok(state, 6), decodeState(older))
+    }
+
+    @Test
+    fun everythingInMyDayIsKept() {
+        val day = LocalDate(2026, 12, 28)
+        val full = state.saveHabit(Habit("h", "Read", setOf(1, 3), "One page", LocalTime(20, 0), setOf(day)))
+            .saveStep(RoutineStep("r", "Wash", Half.EVENING, true, setOf(day))).saveWorkout(Workout("w", "Walk", day, 20, Effort.LIGHT, true))
+            .saveTracker(Tracker("t", "Coffee", TrackerKind.COUNT, mapOf(day to 2)))
+            .let { it.copy(settings = it.settings.copy(parts = setOf(DayPart.HABITS), places = emptySet())) }
+        assertEquals(Decoded.Ok(full), decodeState(encodeState(full)))
+        assertEquals(Decoded.Damaged, decodeState(encodeState(full.copy(habits = full.habits + full.habits))))
     }
 
     @Test
