@@ -16,6 +16,7 @@ private val json = Json {
     prettyPrint = true
     encodeDefaults = true
     ignoreUnknownKeys = true
+    coerceInputValues = true
 }
 
 fun encodeState(state: PlannerState): String = json.encodeToString(PlannerState.serializer(), state)

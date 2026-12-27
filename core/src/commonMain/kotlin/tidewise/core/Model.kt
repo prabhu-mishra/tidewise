@@ -42,11 +42,16 @@ data class Task(
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 
 @Serializable
+enum class Water { LAGOON, KELP, SALT, GLOW, FOG }
+
+@Serializable
 data class Settings(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val mediumBudget: Int = 180,
     val lowBudget: Int = 45,
     val reducedMotion: Boolean = false,
+    val water: Water = Water.LAGOON,
+    val glass: Boolean = true,
 )
 
 @Serializable

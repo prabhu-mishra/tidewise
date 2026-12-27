@@ -3,6 +3,7 @@ package tidewise.core
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FormatTest {
     private val state = stateOf(
@@ -25,4 +26,13 @@ class FormatTest {
     @Test
     fun newerFilesAreLeftAlone() =
         assertEquals(Decoded.Newer, decodeState("{\"version\": 99, \"somethingElse\": true}"))
+
+    @Test
+    fun olderAndUnknownThemesBecomeLagoon() {
+        val text = encodeState(state)
+        val older = text.replace(Regex(",\\s*\"water\": \"LAGOON\",\\s*\"glass\": true"), "")
+        assertTrue("water" !in older)
+        assertEquals(Decoded.Ok(state), decodeState(older))
+        assertEquals(Decoded.Ok(state), decodeState(text.replace("LAGOON", "LAVA")))
+    }
 }
