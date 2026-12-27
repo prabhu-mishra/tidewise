@@ -37,7 +37,7 @@ compose.desktop {
         javaHome = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }.get().metadata.installationPath.asFile.path
         nativeDistributions {
             packageName = "tidewise"
-            packageVersion = "0.5.0"
+            packageVersion = "0.6.0"
             description = "A calm planner that follows your energy"
             licenseFile.set(rootProject.file("LICENSE"))
             // jdk.security.auth is how the D-Bus library finds out who is logged in.

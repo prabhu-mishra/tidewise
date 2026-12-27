@@ -51,4 +51,10 @@
 - [x] Shell, kelp blanket and breathing
 - [x] The desktop's own reduce motion setting
 
+## Three designs and one shape (spec 008)
+
+- [x] The same corners and height for boxes and buttons
+- [x] Full glass, clay and paper
+- [x] Corners in Settings
+
 Later: `.deb`, `.rpm` and AUR packages, then other systems.

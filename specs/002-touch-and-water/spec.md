@@ -29,9 +29,9 @@ Lagoon (default), Kelp forest, Salt lake, Night glow, Fog.
 
 - A quiet sea and sun lie behind the window. Both rise and fall with energy.
 - Panels are frosted glass: what is behind them is blurred and tinted, with a light upper edge.
-- Glass can be turned off. Panels are then solid.
+- Glass is one of three designs. See spec 008.
 - Text keeps at least 4.5 to 1 contrast against the worst colour that can show through, in every theme at every energy.
 
 ## Saving
 
-Settings from an older file get Lagoon and glass on. An unknown theme name falls back to Lagoon.
+Settings from an older file get Lagoon. An unknown theme name falls back to Lagoon.
