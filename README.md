@@ -17,7 +17,10 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
 - Gives you a sea otter for company. It drinks when you drink, works while you focus and sleeps when you say good night
 - Has a My day screen for habits, a morning and an evening routine, workouts, trackers and what is coming up. A low day asks for less, and every part can be turned off
-- Shows a week or a whole month. Every past day keeps the water of its tide
+- Shows what is left of the year, the month, the week and the day, down to the second
+- Shows a week or a whole month. Every past day keeps the water of its tide, and birthdays have a cake
+- Has a Home screen for the shopping list, bills and spending in rupees. It only writes things down and never moves money. Turn it on in Settings
+- Reminds you of medicine at the times you choose, on low days too. It gives no medical advice. Turn it on in Settings
 - Keeps notes, and turns a line such as `dentist tue 9am` into a task
 - Has its own icons that fill with water, four choices of letters and four sizes of text
 - Comes in three designs, full glass, clay and paper, with corners as round as you like them
@@ -31,7 +34,9 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 
 <img src="docs/calendar.png" width="820" alt="A month in which every past day holds as much water as its tide was high">
 
-<img src="docs/myday.png" width="820" alt="My day, with habits as small pools, self-care, fitness and trackers">
+<img src="docs/myday.png" width="820" alt="My day, with the time that is left, habits as small pools, self-care, fitness and trackers">
+
+<img src="docs/home.png" width="820" alt="Home, with a shopping list, bills and what was spent this month">
 
 <img src="docs/designs.png" width="820" alt="The same month made of glass, of clay and of paper">
 
@@ -49,7 +54,7 @@ Run it again to update. To remove Tidewise and keep your tasks:
 curl -fsSL https://raw.githubusercontent.com/prabhu-mishra/tidewise/main/install.sh | sh -s -- --uninstall
 ```
 
-Your tasks are in `~/.local/share/tidewise`.
+Everything you write is in `~/.local/share/tidewise`, and nowhere else. The file is not encrypted, so anyone who can open your files can read it.
 
 ## Add a task from anywhere
 
@@ -83,4 +88,4 @@ Features start as a written spec in [`specs/`](specs), then become tests, then c
 
 [MIT](LICENSE)
 
-The letters are [Baloo 2](https://github.com/EkType/Baloo2) and [Anek](https://github.com/EkType/Anek), under the SIL Open Font License. Their licences are next to the font files.
+The letters are [Baloo 2](https://github.com/EkType/Baloo2), [Anek](https://github.com/EkType/Anek), [Figtree](https://github.com/erikdkennedy/figtree), [Mali](https://github.com/cadsondemak/Mali) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next), under the SIL Open Font License. Their licences are next to the font files.

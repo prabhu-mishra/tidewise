@@ -74,4 +74,12 @@
 - [x] A month beside the week
 - [x] Notes, and turning a line into a task
 
+## Time left, Home, medicine and birthdays (specs 013 to 016)
+
+- [x] What is left of the year, month, week and day
+- [x] A shopping list that remembers
+- [x] Bills and spending in rupees
+- [x] Medicine with several times a day
+- [x] Birthdays in the calendar
+
 Later: `.deb`, `.rpm` and AUR packages, then other systems.
