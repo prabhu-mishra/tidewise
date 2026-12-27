@@ -11,8 +11,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -123,11 +125,18 @@ val LocalWet = staticCompositionLocalOf { false }
 @Composable
 fun OnWater(content: @Composable () -> Unit) = Within(LocalLooks.current.water, true, content)
 
-/** A task. In the light theme it is like paper. A [sunken] one is only suggested for its day, so the water shows through. */
+/**
+ * A task in a [layer]. In the light theme it is like paper. A [sunken] one is only suggested for its day, so it has the colour of the water.
+ * Both are solid, because cards glide over each other.
+ */
 @Composable
-fun OnCard(sunken: Boolean, content: @Composable () -> Unit) {
+fun OnCard(sunken: Boolean, layer: Int, content: @Composable () -> Unit) {
     val looks = LocalLooks.current
-    Within(if (sunken) looks.water else looks.page.onPaper(looks.water.scheme.primary, looks.depths.first(), looks.dark), true, content)
+    val look = remember(looks, sunken, layer) {
+        (if (sunken) looks.water else looks.page.onPaper(looks.water.scheme.primary, looks.depths.first(), looks.dark))
+            .let { it.copy(sea = it.sea.copy(card = it.sea.card.compositeOver(looks.depths[layer]))) }
+    }
+    Within(look, true, content)
 }
 
 fun Look.onPaper(accent: Color, layer: Color, dark: Boolean) =

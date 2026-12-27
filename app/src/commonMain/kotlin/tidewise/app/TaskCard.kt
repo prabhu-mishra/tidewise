@@ -8,10 +8,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,7 +51,7 @@ import tidewise.core.Task
 
 /** [times] is how often a repeating task was done this week. [waiting] marks a task from today that is only suggested for this day. A [fresh] card grows into place. */
 @Composable
-fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onKeep: () -> Unit, fresh: Boolean = false, onStep: (Int) -> Unit = {}, times: Int = 0) {
+fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onKeep: () -> Unit, fresh: Boolean = false, onStep: (Int) -> Unit = {}, times: Int = 0, wide: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
     val still = LocalStill.current
@@ -70,21 +72,40 @@ fun TaskCard(task: Task, waiting: Boolean, onToggle: () -> Unit, onOpen: () -> U
                 task.important -> Modifier.background(colors.primaryContainer, shape)
                 else -> Modifier.background(LocalSea.current.card, shape)
             })
-            .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 4.dp, end = if (waiting && wide) 8.dp else 12.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Row {
             Tick(task, onToggle)
             Column(Modifier.padding(top = 5.dp, bottom = 5.dp).weight(1f)) {
                 Title(task)
-                Text(if (waiting) "sank from today, ${minutesLabel(task.minutes)}" else task.details(),
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text(if (waiting) "${minutesLabel(task.minutes)}, sank from today" else task.details(),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = if (wide) 1 else 3, overflow = TextOverflow.Ellipsis)
                 if (times > 0) Text(if (times == 1) "once this week" else "$times times this week",
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
+            if (waiting && wide) FloatBack(onKeep)
         }
         val next = task.steps.indexOfFirst { !it.done }
         if (next >= 0 && !task.done) NextStep(task.steps, next) { onStep(next) }
-        if (waiting) Action("Float it back", onKeep, Modifier.align(Alignment.End).padding(bottom = 4.dp), small = true)
+        if (waiting && !wide) Action("Float it back", onKeep, Modifier.align(Alignment.End).padding(bottom = 4.dp), small = true)
+    }
+}
+
+/** An arrow up. It takes no extra height, so cards beside each other stay in line. */
+@Composable
+private fun RowScope.FloatBack(onKeep: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Canvas(
+        Modifier.align(Alignment.CenterVertically).padding(start = 2.dp).size(32.dp)
+            .clickable(null, touch(CircleShape), role = Role.Button, onClick = onKeep)
+            .semantics { contentDescription = "Float it back" }
+            .background(ink.copy(alpha = 0.12f), CircleShape).border(1.dp, ink.copy(alpha = 0.3f), CircleShape),
+    ) {
+        val line = 2.dp.toPx()
+        val (x, y) = center.x to center.y
+        val up = 6.dp.toPx()
+        drawLine(ink, Offset(x, y + up), Offset(x, y - up), line, StrokeCap.Round)
+        for (way in listOf(-1, 1)) drawLine(ink, Offset(x, y - up), Offset(x + way * 5.dp.toPx(), y - up + 5.dp.toPx()), line, StrokeCap.Round)
     }
 }
 

@@ -8,7 +8,7 @@
 | Mid tide | "Mid tide. The heavy things can sink for now." |
 | Low tide | "Low tide. One small thing is enough." |
 | Buttons for the tide | Low tide, Mid tide, High tide. They set 20, 55 and 90 |
-| A task that is suggested for a later day | "sank from today", with the button "Float it back" |
+| A task that is suggested for a later day | "sank from today", with an arrow up, "Float it back" |
 | Writing many lines at once | "Add a whole list" |
 | The screen with past weeks | Logbook |
 
@@ -19,6 +19,9 @@ Today shows the sea from the side. The top is the sky, the boat and the surface.
 | Situation | Result |
 |---|---|
 | Lower the tide | Tasks that do not fit sink to the layer of their new day |
+| Tasks that sank | Lie after the day's own tasks, which keep their places |
+| Cards beside each other | All have the same height |
+| While things move | Layers, names and cards move together. No card shows through another |
 | Raise it again | They float back to today |
 | A task with a time | Stays in its layer |
 | A day without tasks | A thin layer. It never disappears |

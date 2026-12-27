@@ -75,7 +75,13 @@ fun inDayOrder(settling: Set<String>) = compareBy<Task>({ it.done && it.id !in s
 /** The tasks shown on each day, with suggested moves applied. */
 private fun columnsFor(tasks: List<Task>, moves: Map<String, LocalDate>, days: List<LocalDate>, settling: Set<String>): List<Column> {
     val byDay = tasks.groupBy { moves[it.id] ?: it.date }
-    return days.map { Column(it, byDay[it].orEmpty().sortedWith(inDayOrder(settling))) }
+    // What sank comes last, in the order it sank, so nothing that is already there gives up its place.
+    val order = moves.keys.withIndex().associate { it.value to it.index }
+    return days.map { day ->
+        val here = byDay[day].orEmpty()
+        val sunk = here.filter { it.date != day && it.id in moves }.map { it.id }.toSet()
+        Column(day, here.sortedWith(compareBy<Task> { if (it.id in sunk) order.getValue(it.id) else -1 }.then(inDayOrder(settling))), sunk)
+    }
 }
 
 /** The sea from the side: the sky and the boat on top, and each day a deeper layer of water. [top] lies on the sky. */
@@ -126,9 +132,10 @@ fun TodayScreen(
             header = { OnWater { LayerName(it, today) } },
             footer = { column -> if (column.date == today) OnWater { TodayEnd(column.tasks, levelOf(energy)) } },
             card = { column, task ->
-                val waiting = task.id in moves && column.date != today
-                Sinking(columns.indexOf(column)) {
-                    OnCard(sunken = waiting) { TaskCard(task, waiting = waiting,
+                val layer = columns.indexOf(column)
+                val waiting = task.id in column.sunk
+                Sinking(layer) {
+                    OnCard(waiting, layer) { TaskCard(task, waiting = waiting, wide = true,
                         onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id,
                         onStep = { model.toggleStep(task, it) }, times = if (task.repeat != null && column.date == today) times[task.title.lowercase()] ?: 0 else 0) }
                 }
@@ -222,7 +229,7 @@ private fun Sinking(layer: Int, content: @Composable () -> Unit) {
         if (deeper && !still) { fall.snapTo(0f); fall.animateTo(1f, tween(900, easing = LinearEasing)) }
     }
     Box(
-        Modifier.graphicsLayer { rotationZ = 2.4f * sin(fall.value * 3.5f * PI.toFloat()) * (1f - fall.value) }
+        Modifier.graphicsLayer { rotationZ = 1.4f * sin(fall.value * 3.5f * PI.toFloat()) * (1f - fall.value) }
             .drawBehind {
                 val part = fall.value
                 if (part < 1f) for ((n, x) in listOf(0.22f, 0.5f, 0.71f).withIndex()) {
@@ -355,7 +362,7 @@ fun WeekScreen(model: AppModel, onOpen: (Task) -> Unit, onAdd: (LocalDate) -> Un
             header = { DayHeader(it, today) },
             footer = { column -> Action("Add", { onAdd(column.date) }, weight = Weight.QUIET) },
             card = { column, task ->
-                TaskCard(task, waiting = task.id in moves && column.date != today,
+                TaskCard(task, waiting = task.id in column.sunk,
                     onToggle = { model.toggle(task) }, onOpen = { onOpen(task) }, onKeep = { model.keepToday(task) }, fresh = model.newest == task.id, onStep = { model.toggleStep(task, it) })
             },
         )

@@ -1,6 +1,8 @@
 package tidewise.app
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -8,7 +10,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -49,7 +50,7 @@ class AppTest : AppTesting() {
         onNodeWithText("Low tide").performClick()
         waitForIdle()
         assertEquals(setOf("t1", "t2"), model.state.suggestions(today).keys)
-        onAllNodesWithText("Float it back").onFirst().performScrollTo().performClick()
+        onAllNodesWithContentDescription("Float it back").onFirst().performScrollTo().performClick()
         assertEquals(1, model.state.suggestions(today).size)
         onNodeWithText("High tide").performScrollTo().performClick()
         assertTrue(model.state.suggestions(today).isEmpty())
@@ -191,5 +192,22 @@ class AppTest : AppTesting() {
         model.desktopStill = false
         onNodeWithText("Reduce motion").assertIsOff().performClick()
         assertTrue(model.state.settings.reducedMotion)
+    }
+
+    @Test
+    fun cardsStayInLineWhenTheTideChanges() = start("doctor 3pm 1h", "edit video 2h", "clean the kitchen 90 min", "letter 60 min", "standup tomorrow 9am", "read tomorrow", "dentist tomorrow 2pm") { model ->
+        fun place(title: String) = onNodeWithText(title).getUnclippedBoundsInRoot()
+        val own = listOf("Standup", "Read", "Dentist")
+        val before = own.map { place(it).left }
+        for (energy in listOf(55, 20, 5)) {
+            model.setEnergy(energy)
+            waitForIdle()
+            assertTrue(model.state.suggestions(today).isNotEmpty())
+            assertEquals(before, own.map { place(it).left })
+            // Every title in a row begins at the same height, whether its task sank or not.
+            val rows = model.state.tasks.map { place(it.title).top }.distinct()
+            val steps = rows.sorted().zipWithNext { a, b -> b - a }
+            assertTrue(steps.all { it > 40.dp }, "$energy: $rows")
+        }
     }
 }

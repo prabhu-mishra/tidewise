@@ -27,6 +27,7 @@ Energy is 0 to 100 for each day. A day with no entry counts as 100.
 | Energy 100 → 15 → 100 | Every task is back where it began |
 | "Doctor 3pm" at energy 5 | Stays today |
 | "Float it back" on a flexible task at energy 5 | Stays today |
+| Energy goes from 50 to 15 | Tasks that had already moved keep their day. Only more tasks move |
 
 ## End of the day
 

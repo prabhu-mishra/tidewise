@@ -201,6 +201,21 @@ class Gallery {
         }
     }
 
+    /** The same day at 100, then lower, then back again, also halfway through each change. */
+    @Test
+    fun changing() {
+        assumeTrue(folder != null)
+        onWindowThread {
+            val model = model(100, Settings(theme = ThemeChoice.LIGHT))
+            for (n in 0..13) model.addText(listOf("sort the photos", "write to anna", "fix the bike 45 min", "pay the bill 5 min")[n % 4] + " $n")
+            model.note = null
+            draw("change-end", model, 1240, 1400) { _, save ->
+                clock(1200); save("change-100")
+                for (energy in listOf(55, 20, 100)) { model.setEnergy(energy); clock(200); save("change-to-$energy-early"); clock(300); save("change-to-$energy-half"); clock(1800); save("change-to-$energy") }
+            }
+        }
+    }
+
     /** The shell on its way down, the kelp in every place, and one breath. */
     @Test
     fun care() {

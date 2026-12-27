@@ -74,6 +74,17 @@ class SuggestTest {
     }
 
     @Test
+    fun loweringTheTideFurtherOnlyMovesMoreTasks() {
+        val many = (1..30).map { task("t$it", 5 + it * 7 % 90, SUNDAY, important = it % 5 == 0) } + (1..4).map { task("d$it", 20 * it, SUNDAY.plusDays(it)) }
+        val middle = stateOf(*many.toTypedArray(), energy = 50).suggestions(SUNDAY)
+        val low = stateOf(*many.toTypedArray(), energy = 15).suggestions(SUNDAY)
+        assertTrue(low.size > middle.size)
+        for ((id, day) in middle) if (id in low) assertEquals(day, low[id])
+        val same = middle.keys.filter { it in low }
+        assertEquals(same, low.keys.take(same.size))
+    }
+
+    @Test
     fun movedTasksLandInTheNextFourDays() {
         val many = (1..100).map { task("t$it", 5 + it) }.toTypedArray()
         val days = stateOf(*many, energy = 0).suggestions(SUNDAY).values.toSet()

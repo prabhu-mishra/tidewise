@@ -2,7 +2,6 @@ package tidewise.app
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -22,7 +21,8 @@ import androidx.compose.ui.zIndex
 import kotlinx.datetime.LocalDate
 import tidewise.core.Task
 
-data class Column(val date: LocalDate, val tasks: List<Task>)
+/** One day. [sunk] are the tasks that are only suggested for it. */
+data class Column(val date: LocalDate, val tasks: List<Task>, val sunk: Set<String> = emptySet())
 
 private sealed interface Slot {
     data class Panel(val column: Int) : Slot
@@ -113,7 +113,9 @@ fun Layers(
         val least = y + title.height
         if (!beside) y = least + gap
         for (row in bySlot[Slot.Card(index)].orEmpty().chunked(across)) {
-            val items = row.map { it.measure(Constraints.fixedWidth(cardWidth)) }
+            // Cards beside each other are as high as the highest one.
+            val tall = row.maxOf { it.maxIntrinsicHeight(cardWidth) }
+            val items = row.map { it.measure(Constraints(cardWidth, cardWidth, tall, Constraints.Infinity)) }
             items.forEachIndexed { n, item -> placed += Triple(item, left + n * (cardWidth + gap), y) }
             y += items.maxOf { it.height } + gap
         }
@@ -142,15 +144,15 @@ private fun Days(
     Layout(
         modifier = modifier,
         content = {
-            columns.forEachIndexed { i, _ -> Box(Modifier.layoutId(Slot.Panel(i)), propagateMinConstraints = true) { panel(i) } }
-            columns.forEachIndexed { i, column -> Box(Modifier.layoutId(Slot.Header(i))) { header(column) } }
-            columns.forEachIndexed { i, column -> Box(Modifier.layoutId(Slot.Footer(i)), propagateMinConstraints = true) { footer(column) } }
+            // Everything glides in the same way, so a day and its cards stay together.
+            val glide = if (gliding) Modifier.animateBounds(scope, boundsTransform = { _, _ -> spring(dampingRatio = 1f, stiffness = 380f) }) else Modifier
+            columns.forEachIndexed { i, _ -> Box(Modifier.layoutId(Slot.Panel(i)).then(glide), propagateMinConstraints = true) { panel(i) } }
+            columns.forEachIndexed { i, column -> Box(Modifier.layoutId(Slot.Header(i)).then(glide)) { header(column) } }
+            columns.forEachIndexed { i, column -> Box(Modifier.layoutId(Slot.Footer(i)).then(glide), propagateMinConstraints = true) { footer(column) } }
             // One loop for all days. Only then is a card on its new day still the same card, and glides there.
             for ((i, task) in columns.flatMapIndexed { i, column -> column.tasks.map { i to it } }) key(task.id) {
-                val glide = if (gliding) Modifier.animateBounds(scope, boundsTransform = { _, _ ->
-                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
-                }) else Modifier
-                Box(Modifier.layoutId(Slot.Card(i)).zIndex(if (task.done) 1f else 0f).then(glide), propagateMinConstraints = true) { card(columns[i], task) }
+                // What sinks passes behind the cards that stay.
+                Box(Modifier.layoutId(Slot.Card(i)).zIndex(when { task.done -> 2f; task.id in columns[i].sunk -> 0f; else -> 1f }).then(glide), propagateMinConstraints = true) { card(columns[i], task) }
             }
         },
     ) { measurables, constraints -> measure(measurables.groupBy { it.layoutId as Slot }, constraints) }
