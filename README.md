@@ -13,6 +13,7 @@ Some days you have plenty of energy, some days you don't. Set your tide, and Tid
 - Rearranges your day as you drag the tide, and never loses a task
 - Keeps timed tasks where they are, so appointments stay put
 - Understands plain text such as `dentist tue 9am`, `pay rent jan 5` and `standup every monday 9am`
+- Reminds you before timed tasks, with Done and In 10 minutes on the notification
 - Works offline, with no account and no tracking
 
 ## Install on Linux
@@ -30,6 +31,16 @@ curl -fsSL https://raw.githubusercontent.com/prabhu-mishra/tidewise/main/install
 ```
 
 Your tasks are in `~/.local/share/tidewise`.
+
+## Add a task from anywhere
+
+`tidewise --add` opens a small window for one task. Give it a keyboard shortcut in your desktop's settings. In Hyprland, for example:
+
+```lua
+hl.bind("SUPER + T", hl.dsp.exec_cmd("tidewise --add"))
+```
+
+`tidewise --hidden` starts Tidewise in the tray, so it can remind you. You can also turn on **Start at login** in Settings.
 
 ## Build from source
 
